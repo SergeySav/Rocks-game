@@ -1570,6 +1570,7 @@ function AdminPage({ langState, auth }) {
       });
       setProviderKeys(res.data);
       setOpinionKeyInput("");
+      setFutuurTokenInput("");
       toast({ title: t.keysSaved });
     } catch (e) {
       toast({ title: "Error", description: String(e?.response?.data?.detail || e?.message || e) });
