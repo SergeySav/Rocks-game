@@ -941,8 +941,8 @@ function NewsListPage({ langState }) {
           <SmallPostCard
             key={n.id}
             href={`/news/${n.id}`}
-            title={localizedField(lang, n.title_ru, n.title_en)}
-            subtitle={localizedField(lang, n.summary_ru, n.summary_en)}
+            title={localizedField(lang, n.title_ru, n.title_en, n.title_fr, n.title_es, n.title_zh)}
+            subtitle={localizedField(lang, n.summary_ru, n.summary_en, n.summary_fr, n.summary_es, n.summary_zh)}
             testidPrefix={`news-${n.id}`}
           />
         ))}
@@ -1002,7 +1002,7 @@ function NewsDetailPage({ langState, auth }) {
     <div data-testid="news-detail-page" className="space-y-6">
       <Card className="rounded-2xl bg-card/70">
         <CardHeader>
-          <CardTitle data-testid="news-detail-title">{localizedField(lang, item.title_ru, item.title_en)}</CardTitle>
+          <CardTitle data-testid="news-detail-title">{localizedField(lang, item.title_ru, item.title_en, item.title_fr, item.title_es, item.title_zh)}</CardTitle>
           <CardDescription data-testid="news-detail-meta">
             {new Date(item.published_at).toLocaleString()} {item.source_url ? `• ${item.source_url}` : ""}
           </CardDescription>
