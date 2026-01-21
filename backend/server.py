@@ -1390,21 +1390,31 @@ async def health() -> HealthResponse:
 
 
 @api_router.get("/home/featured-markets")
-async def get_featured_markets(limit: int = 12):
-    """Return a mix of markets from all providers for the homepage."""
+async def get_featured_markets(limit: int = 12, lang: str = "en"):
+    """Return a mix of active markets with prices from all providers, sorted by liquidity/volume."""
     providers_list = ["polymarket", "kalshi", "opinion", "manifold", "futuur"]
-    per_provider = max(1, limit // len(providers_list))
+    per_provider = max(2, limit // len(providers_list))
+    
+    # Filter: only active markets with price, sorted by liquidity/volume
+    base_query = {
+        "status": {"$in": ["active", "open", "Activated"]},
+        "yes_price": {"$ne": None},
+    }
     
     all_markets: List[Dict[str, Any]] = []
     
     for provider in providers_list:
+        query = {**base_query, "provider": provider}
         cursor = (
-            db.markets.find({"provider": provider}, {"_id": 0})
-            .sort([("fetched_at", -1)])
-            .limit(per_provider + 2)  # fetch a few extra for variety
+            db.markets.find(query, {"_id": 0})
+            .sort([("liquidity", -1), ("volume_24h", -1)])
+            .limit(per_provider + 3)
         )
-        items = await cursor.to_list(length=per_provider + 2)
+        items = await cursor.to_list(length=per_provider + 3)
         all_markets.extend(items)
+    
+    # Sort all by liquidity/volume to get trending ones first
+    all_markets.sort(key=lambda x: (x.get("liquidity") or 0, x.get("volume_24h") or 0), reverse=True)
     
     # Interleave markets from different providers for variety
     result: List[Dict[str, Any]] = []
@@ -1412,14 +1422,24 @@ async def get_featured_markets(limit: int = 12):
     for m in all_markets:
         by_provider[m["provider"]].append(m)
     
-    # Round-robin pick from each provider
-    idx = 0
+    # First add top trending (highest liquidity/volume overall)
+    trending_count = min(3, limit // 4)
+    for m in all_markets[:trending_count]:
+        if m not in result:
+            result.append(m)
+            # Remove from by_provider to avoid duplicates
+            if m in by_provider[m["provider"]]:
+                by_provider[m["provider"]].remove(m)
+    
+    # Then round-robin pick from each provider
     while len(result) < limit:
         added = False
         for provider in providers_list:
             if by_provider[provider]:
-                result.append(by_provider[provider].pop(0))
-                added = True
+                item = by_provider[provider].pop(0)
+                if item not in result:
+                    result.append(item)
+                    added = True
                 if len(result) >= limit:
                     break
         if not added:
@@ -1434,7 +1454,12 @@ async def get_featured_markets(limit: int = 12):
         MarketOut(
             id=it["id"],
             provider=it["provider"],
-            title=it.get("title") or "(untitled)",
+            title=_get_localized_title(it, lang),
+            title_en=it.get("title_en") or it.get("title"),
+            title_ru=it.get("title_ru"),
+            title_fr=it.get("title_fr"),
+            title_es=it.get("title_es"),
+            title_zh=it.get("title_zh"),
             url=it.get("url") or "",
             slug=it.get("slug"),
             external_id=it.get("external_id"),
