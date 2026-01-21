@@ -1529,14 +1529,34 @@ function AdminPage({ langState, auth }) {
             {auth.me?.display_name} • {auth.me?.email}
           </p>
         </div>
-        <Button
-          data-testid="admin-refresh-markets-button"
-          className="h-10 rounded-full"
-          onClick={refreshMarkets}
-          disabled={refreshing}
-        >
-          {t.refreshMarkets}
-        </Button>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <Button
+            data-testid="admin-refresh-markets-button"
+            className="h-10 rounded-full"
+            onClick={refreshMarkets}
+            disabled={refreshing}
+          >
+            {t.refreshMarkets}
+          </Button>
+          <Button
+            data-testid="admin-import-news-button"
+            variant="secondary"
+            className="h-10 rounded-full"
+            onClick={importNews}
+            disabled={importingNews}
+          >
+            {langState.lang === "ru" ? "Импорт новостей (топ‑10)" : "Import news (top 10)"}
+          </Button>
+          <Button
+            data-testid="admin-generate-articles-button"
+            variant="secondary"
+            className="h-10 rounded-full"
+            onClick={generateArticles}
+            disabled={generatingArticles}
+          >
+            {langState.lang === "ru" ? "Сгенерировать аналитику (4)" : "Generate analytics (4)"}
+          </Button>
+        </div>
       </div>
 
       <Card className="rounded-2xl bg-card/70">
