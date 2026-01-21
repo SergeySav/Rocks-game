@@ -678,6 +678,79 @@ def extract_article_evidence(url: str) -> Dict[str, str]:
         container = soup.find("article") or soup.body
         paras = []
         if container:
+
+async def llm_translate_missing(news_items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Translate EN fields into RU/FR/ES/ZH for items where translation is missing.
+
+    Input items must contain: source_url, title_en, summary_en, body_en.
+    Returns a list with same order.
+    """
+    api_key = os.environ.get("EMERGENT_LLM_KEY")
+    if not api_key:
+        raise HTTPException(status_code=500, detail="LLM key not configured")
+
+    system = (
+        "You are a professional translator for a fintech news digest. "
+        "Translate EN to RU (Russian), FR (French), ES (Spanish), ZH (Simplified Chinese). "
+        "Return STRICT JSON only."
+    )
+
+    payload = {
+        "task": "Translate fields for each item.",
+        "items": [
+            {
+                "source_url": it.get("source_url"),
+                "title_en": it.get("title_en"),
+                "summary_en": it.get("summary_en"),
+                "body_en": it.get("body_en"),
+            }
+            for it in news_items
+        ],
+        "constraints": [
+            "Return JSON with key 'news' which is an array same length as input.",
+            "Use Cyrillic for Russian.",
+            "Use Simplified Chinese characters for ZH.",
+            "Do NOT leave any field empty.",
+            "Keep meaning faithful; no new facts.",
+        ],
+    }
+
+    chat = (
+        LlmChat(api_key=api_key, session_id=f"news-translate-{uuid.uuid4()}", system_message=system)
+        .with_model("openai", "gpt-4o")
+        .with_params(
+            response_format={"type": "json_object"},
+            temperature=0.1,
+            max_tokens=4500,
+            max_budget=3,
+        )
+    )
+
+    resp = await chat.send_message(UserMessage(text=str(payload)))
+    text = resp if isinstance(resp, str) else str(resp)
+
+    import json
+
+    try:
+        data = json.loads(text)
+    except Exception:
+        m = re.search(r"\{.*\}", text, flags=re.S)
+        if not m:
+            raise HTTPException(status_code=500, detail="LLM returned non-JSON")
+        data = json.loads(m.group(0))
+
+    out = data.get("news")
+    if not isinstance(out, list):
+        raise HTTPException(status_code=500, detail="LLM schema mismatch")
+
+    cleaned: List[Dict[str, Any]] = []
+    for it in out:
+        if not isinstance(it, dict):
+            continue
+        cleaned.append(it)
+
+    return cleaned
+
             for p in container.find_all("p"):
                 txt = " ".join(p.get_text(" ").split())
                 if txt and len(txt) > 40:
@@ -692,6 +765,29 @@ def extract_article_evidence(url: str) -> Dict[str, str]:
         return {"meta": safe_text(meta_desc, 600) or "", "excerpt": excerpt}
     except Exception:
         return {"meta": "", "excerpt": ""}
+
+
+def _looks_cyrillic(s: str) -> bool:
+    return bool(re.search(r"[\u0400-\u04FF]", s or ""))
+
+
+def _looks_cjk(s: str) -> bool:
+    return bool(re.search(r"[\u4e00-\u9fff]", s or ""))
+
+
+def _is_missing_translation(lang: str, val: str, en: str) -> bool:
+    v = (val or "").strip()
+    e = (en or "").strip()
+    if not v:
+        return True
+    # If identical to EN, treat as missing
+    if e and v == e:
+        return True
+    if lang == "ru" and not _looks_cyrillic(v):
+        return True
+    if lang == "zh" and not _looks_cjk(v):
+        return True
+    return False
 
 
 async def llm_build_news_bundle(items: List[Dict[str, str]]) -> List[Dict[str, Any]]:
