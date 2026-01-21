@@ -711,7 +711,7 @@ async def llm_translate_missing(news_items: List[Dict[str, Any]]) -> List[Dict[s
     )
 
     payload = {
-        "task": "Translate fields for each item.",
+        "task": "Translate EN fields for each item into RU/FR/ES/ZH.",
         "items": [
             {
                 "source_url": it.get("source_url"),
@@ -721,12 +721,35 @@ async def llm_translate_missing(news_items: List[Dict[str, Any]]) -> List[Dict[s
             }
             for it in news_items
         ],
+        "output_schema": {
+            "news": [
+                {
+                    "source_url": "same as input",
+                    "title_ru": "Russian (Cyrillic)",
+                    "title_fr": "French",
+                    "title_es": "Spanish",
+                    "title_zh": "Simplified Chinese",
+                    "summary_ru": "Russian (Cyrillic)",
+                    "summary_fr": "French",
+                    "summary_es": "Spanish",
+                    "summary_zh": "Simplified Chinese",
+                    "body_ru": "Russian markdown",
+                    "body_fr": "French markdown",
+                    "body_es": "Spanish markdown",
+                    "body_zh": "Simplified Chinese markdown"
+                }
+            ]
+        },
         "constraints": [
-            "Return JSON with key 'news' which is an array same length as input.",
-            "Use Cyrillic for Russian.",
-            "Use Simplified Chinese characters for ZH.",
-            "Do NOT leave any field empty.",
-            "Keep meaning faithful; no new facts.",
+            "Return STRICT JSON only. No code fences.",
+            "Key must be exactly 'news'.",
+            "news array length MUST equal input length.",
+            "Each output item must keep the same source_url.",
+            "Use Cyrillic characters for Russian fields.",
+            "Use Simplified Chinese characters for ZH fields.",
+            "Do not add any facts, only translate.",
+            "Keep it concise: each body <= 1200 characters.",
+            "Each body ends with 3 bullet takeaways."
         ],
     }
 
