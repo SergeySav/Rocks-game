@@ -2115,6 +2115,208 @@ async def create_comment(payload: CommentIn, user: Dict[str, Any] = Depends(get_
 
 
 # -----------------------------
+# Daily Cron Job - Auto Update Content
+# -----------------------------
+
+@api_router.post("/cron/daily-update")
+async def cron_daily_update(secret: str = ""):
+    """Daily cron job to update markets and generate content. Call with ?secret=CRON_SECRET"""
+    expected_secret = os.environ.get("CRON_SECRET", "daily-update-2026")
+    if secret != expected_secret:
+        raise HTTPException(status_code=403, detail="Invalid secret")
+    
+    results = {
+        "markets_refreshed": 0,
+        "articles_created": 0,
+        "news_imported": 0,
+        "errors": []
+    }
+    
+    # 1. Refresh TOP-18 markets from each provider
+    try:
+        opinion_key = await get_opinion_apikey()
+        futuur_token = await get_futuur_token()
+        
+        for provider in ["polymarket", "kalshi", "manifold"]:
+            try:
+                if provider == "polymarket":
+                    markets = fetch_polymarket_markets(limit=18, offset=0)
+                elif provider == "kalshi":
+                    markets = fetch_kalshi_events(limit=18)
+                elif provider == "manifold":
+                    markets = fetch_manifold_markets(limit=18)
+                else:
+                    markets = []
+                
+                count = await upsert_markets(markets, translate=True)
+                results["markets_refreshed"] += count
+            except Exception as e:
+                results["errors"].append(f"{provider}: {str(e)}")
+        
+        # Opinion and Futuur if keys available
+        if opinion_key:
+            try:
+                markets = fetch_opinion_markets(limit=18, page=1, apikey=opinion_key)
+                count = await upsert_markets(markets, translate=True)
+                results["markets_refreshed"] += count
+            except Exception as e:
+                results["errors"].append(f"opinion: {str(e)}")
+        
+        if futuur_token:
+            try:
+                markets = fetch_futuur_markets(limit=18, offset=0, token=futuur_token)
+                count = await upsert_markets(markets, translate=True)
+                results["markets_refreshed"] += count
+            except Exception as e:
+                results["errors"].append(f"futuur: {str(e)}")
+                
+    except Exception as e:
+        results["errors"].append(f"markets_refresh: {str(e)}")
+    
+    # 2. Generate 1 daily analytical article with humor
+    try:
+        article = await generate_daily_article()
+        if article:
+            results["articles_created"] = 1
+    except Exception as e:
+        results["errors"].append(f"article_generation: {str(e)}")
+    
+    # 3. Import 1 news item
+    try:
+        imported, errors = await import_news(limit=1)
+        results["news_imported"] = imported
+        if errors:
+            results["errors"].extend([e.get("error", str(e)) for e in errors])
+    except Exception as e:
+        results["errors"].append(f"news_import: {str(e)}")
+    
+    return results
+
+
+async def generate_daily_article() -> Optional[Dict[str, Any]]:
+    """Generate a daily analytical article with humor and irony."""
+    api_key = os.environ.get("EMERGENT_LLM_KEY")
+    if not api_key:
+        return None
+    
+    # Get current market stats for context
+    stats = await build_platform_stats()
+    
+    # Get top markets for inspiration
+    cursor = db.markets.find(
+        {"yes_price": {"$ne": None}},
+        {"_id": 0, "title": 1, "yes_price": 1, "provider": 1}
+    ).sort([("liquidity", -1)]).limit(10)
+    top_markets = await cursor.to_list(length=10)
+    
+    # Get recent article titles to avoid repetition
+    recent = await db.articles.find({}, {"_id": 0, "title_en": 1}).sort([("created_at", -1)]).limit(5).to_list(5)
+    recent_titles = [a.get("title_en", "") for a in recent]
+    
+    system = (
+        "You are a witty financial journalist specializing in prediction markets. "
+        "Write engaging articles with light humor and gentle irony about market trends. "
+        "Be informative yet entertaining. Keep it under 3000 characters. "
+        "Write in 6 languages: EN, RU (Cyrillic), FR, ES, ZH (Simplified), HI (Hindi Devanagari). "
+        "Return STRICT JSON only."
+    )
+    
+    topics = [
+        "Daily Market Movers: What's Hot in Prediction Markets Today",
+        "The Wisdom (and Folly) of the Crowd: Today's Market Insights",
+        "Prediction Markets Pulse: Trends, Surprises, and Oddities",
+        "Market Watch: Where Smart Money Meets Wild Speculation",
+        "Today's Betting Odds: Serious Analysis with a Smile",
+    ]
+    
+    import random
+    topic = random.choice(topics)
+    
+    prompt = {
+        "topic": topic,
+        "market_stats": stats,
+        "top_markets": top_markets,
+        "recent_articles_to_avoid": recent_titles,
+        "style": "informative with light humor and gentle irony",
+        "max_length": "3000 characters per language",
+        "output": {
+            "title_en": "Catchy English title",
+            "title_ru": "Russian title (Cyrillic)",
+            "title_fr": "French title",
+            "title_es": "Spanish title", 
+            "title_zh": "Chinese title",
+            "title_hi": "Hindi title (Devanagari)",
+            "excerpt_en": "2-3 sentence hook",
+            "excerpt_ru": "Russian",
+            "excerpt_fr": "French",
+            "excerpt_es": "Spanish",
+            "excerpt_zh": "Chinese",
+            "excerpt_hi": "Hindi",
+            "body_en": "Full article (max 3000 chars)",
+            "body_ru": "Russian version",
+            "body_fr": "French version",
+            "body_es": "Spanish version",
+            "body_zh": "Chinese version",
+            "body_hi": "Hindi version",
+            "tags": ["daily", "analysis", "markets"]
+        }
+    }
+    
+    chat = (
+        LlmChat(api_key=api_key, session_id=f"daily-article-{uuid.uuid4()}", system_message=system)
+        .with_model("openai", "gpt-4o")
+        .with_params(
+            response_format={"type": "json_object"},
+            temperature=0.7,
+            max_tokens=6000,
+            max_budget=5,
+        )
+    )
+    
+    resp = await chat.send_message(UserMessage(text=str(prompt)))
+    text = resp if isinstance(resp, str) else str(resp)
+    
+    import json
+    try:
+        data = json.loads(text)
+    except:
+        m = re.search(r"\{.*\}", text, flags=re.S)
+        if m:
+            data = json.loads(m.group(0))
+        else:
+            return None
+    
+    now = now_utc()
+    doc = {
+        "id": str(uuid.uuid4()),
+        "title_ru": safe_text(data.get("title_ru", ""), 260) or "",
+        "title_en": safe_text(data.get("title_en", ""), 260) or "",
+        "title_fr": safe_text(data.get("title_fr", ""), 260) or "",
+        "title_es": safe_text(data.get("title_es", ""), 260) or "",
+        "title_zh": safe_text(data.get("title_zh", ""), 260) or "",
+        "title_hi": safe_text(data.get("title_hi", ""), 260) or "",
+        "excerpt_ru": safe_text(data.get("excerpt_ru", ""), 500) or "",
+        "excerpt_en": safe_text(data.get("excerpt_en", ""), 500) or "",
+        "excerpt_fr": safe_text(data.get("excerpt_fr", ""), 500) or "",
+        "excerpt_es": safe_text(data.get("excerpt_es", ""), 500) or "",
+        "excerpt_zh": safe_text(data.get("excerpt_zh", ""), 500) or "",
+        "excerpt_hi": safe_text(data.get("excerpt_hi", ""), 500) or "",
+        "body_ru": safe_text(data.get("body_ru", ""), 5000) or "",
+        "body_en": safe_text(data.get("body_en", ""), 5000) or "",
+        "body_fr": safe_text(data.get("body_fr", ""), 5000) or "",
+        "body_es": safe_text(data.get("body_es", ""), 5000) or "",
+        "body_zh": safe_text(data.get("body_zh", ""), 5000) or "",
+        "body_hi": safe_text(data.get("body_hi", ""), 5000) or "",
+        "tags": data.get("tags", ["daily", "analysis"]),
+        "published_at": to_iso(now),
+        "created_at": to_iso(now),
+        "updated_at": to_iso(now),
+    }
+    await db.articles.insert_one(doc)
+    return doc
+
+
+# -----------------------------
 # Coercers
 # -----------------------------
 
