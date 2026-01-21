@@ -382,7 +382,12 @@ async def ensure_indexes() -> None:
     await db.comments.create_index([("entity_type", 1), ("entity_id", 1), ("created_at", -1)])
     await db.news.create_index([("published_at", -1)])
     await db.articles.create_index([("published_at", -1)])
-    await db.news.create_index("source_url", unique=True, sparse=True)
+    # Unique only for non-empty URLs. Without partialFilterExpression, empty-string duplicates break unique index.
+    await db.news.create_index(
+        "source_url",
+        unique=True,
+        partialFilterExpression={"source_url": {"$type": "string", "$ne": ""}},
+    )
 
 
 async def seed_content_if_empty() -> None:
