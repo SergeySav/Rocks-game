@@ -1566,6 +1566,7 @@ function AdminPage({ langState, auth }) {
     try {
       const res = await auth.authAxios.put(`${API}/admin/provider-keys`, {
         opinion_apikey: opinionKeyInput,
+        futuur_token: futuurTokenInput,
       });
       setProviderKeys(res.data);
       setOpinionKeyInput("");
