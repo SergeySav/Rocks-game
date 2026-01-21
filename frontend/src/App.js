@@ -1646,20 +1646,29 @@ function AdminPage({ langState, auth }) {
         <CardHeader>
           <CardTitle data-testid="admin-provider-keys-title">{t.providerKeys}</CardTitle>
           <CardDescription data-testid="admin-provider-keys-subtitle">
-            {providerKeys.opinion_apikey_set ? "Opinion API key: set" : "Opinion API key: not set"}
+            {providerKeys.opinion_apikey_set ? "Opinion API key: set" : "Opinion API key: not set"} • {providerKeys.futuur_token_set ? "Futuur token: set" : "Futuur token: not set"}
           </CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-col gap-2 md:flex-row md:items-center">
-          <Input
-            data-testid="admin-opinion-apikey-input"
-            value={opinionKeyInput}
-            onChange={(e) => setOpinionKeyInput(e.target.value)}
-            placeholder={t.opinionApiKey}
-            className="h-10 rounded-full"
-          />
-          <Button data-testid="admin-save-provider-keys-button" className="h-10 rounded-full" onClick={saveProviderKeys}>
-            {t.saveKeys}
-          </Button>
+        <CardContent className="flex flex-col gap-2">
+          <div className="flex flex-col gap-2 md:flex-row md:items-center">
+            <Input
+              data-testid="admin-opinion-apikey-input"
+              value={opinionKeyInput}
+              onChange={(e) => setOpinionKeyInput(e.target.value)}
+              placeholder={t.opinionApiKey}
+              className="h-10 rounded-full"
+            />
+            <Input
+              data-testid="admin-futuur-token-input"
+              value={futuurTokenInput}
+              onChange={(e) => setFutuurTokenInput(e.target.value)}
+              placeholder="Futuur Bearer token"
+              className="h-10 rounded-full"
+            />
+            <Button data-testid="admin-save-provider-keys-button" className="h-10 rounded-full" onClick={saveProviderKeys}>
+              {t.saveKeys}
+            </Button>
+          </div>
         </CardContent>
       </Card>
 
