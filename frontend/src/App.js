@@ -491,7 +491,7 @@ function HomePage({ langState }) {
     const load = async () => {
       try {
         const [m, n, a, p] = await Promise.all([
-          axios.get(`${API}/markets?limit=6&offset=0`),
+          axios.get(`${API}/home/featured-markets?limit=8`),
           axios.get(`${API}/news?limit=4&offset=0`),
           axios.get(`${API}/articles?limit=4&offset=0`),
           axios.get(`${API}/providers/status`),
@@ -555,8 +555,10 @@ function HomePage({ langState }) {
                     <StatusRow name={t.polymarket} value={providers.polymarket} testid="provider-status-polymarket" />
                     <StatusRow name={t.kalshi} value={providers.kalshi} testid="provider-status-kalshi" />
                     <StatusRow name={t.opinion} value={providers.opinion} testid="provider-status-opinion" />
+                    <StatusRow name="Manifold" value={providers.manifold} testid="provider-status-manifold" />
+                    <StatusRow name="Futuur" value={providers.futuur} testid="provider-status-futuur" />
                   </div>
-                  {providers.opinion === "needs_apikey" ? (
+                  {(providers.opinion?.status === "needs_token" || providers.futuur?.status === "needs_token") ? (
                     <div data-testid="providers-needs-key-hint" className="mt-3 text-sm text-muted-foreground">
                       {t.needsKeyHint}
                     </div>
