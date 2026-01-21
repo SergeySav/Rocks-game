@@ -854,29 +854,64 @@ function MarketsPage({ langState }) {
           Loading…
         </div>
       ) : (
-        <div data-testid="markets-columns" className="grid gap-4 lg:grid-cols-12">
-          <ProviderColumn
-            title={t.polymarket}
-            items={items.filter((x) => x.provider === "polymarket")}
-            testidPrefix="markets-column-polymarket"
-            langState={langState}
-            className="lg:col-span-4"
-          />
-          <ProviderColumn
-            title={t.kalshi}
-            items={items.filter((x) => x.provider === "kalshi")}
-            testidPrefix="markets-column-kalshi"
-            langState={langState}
-            className="lg:col-span-4"
-          />
-          <ProviderColumn
-            title={langState.lang === "ru" ? "Остальные" : langState.lang === "fr" ? "Autres" : langState.lang === "es" ? "Otros" : langState.lang === "zh" ? "其他" : "Others"}
-            items={items.filter((x) => x.provider !== "polymarket" && x.provider !== "kalshi")}
-            testidPrefix="markets-column-others"
-            langState={langState}
-            className="lg:col-span-4"
-          />
-        </div>
+        (() => {
+          const othersTitle =
+            langState.lang === "ru"
+              ? "Остальные"
+              : langState.lang === "fr"
+                ? "Autres"
+                : langState.lang === "es"
+                  ? "Otros"
+                  : langState.lang === "zh"
+                    ? "其他"
+                    : "Others";
+
+          const polymarketItems = items.filter((x) => x.provider === "polymarket");
+          const kalshiItems = items.filter((x) => x.provider === "kalshi");
+          const othersItems = items.filter((x) => x.provider !== "polymarket" && x.provider !== "kalshi");
+
+          // When a specific provider tab is chosen, show only that provider to avoid empty columns.
+          const baseColumns =
+            provider === "polymarket"
+              ? [{ key: "polymarket", title: t.polymarket, items: polymarketItems, testid: "markets-column-polymarket" }]
+              : provider === "kalshi"
+                ? [{ key: "kalshi", title: t.kalshi, items: kalshiItems, testid: "markets-column-kalshi" }]
+                : provider === "opinion"
+                  ? [{ key: "others", title: t.opinion, items: items.filter((x) => x.provider === "opinion"), testid: "markets-column-others" }]
+                  : [
+                      { key: "polymarket", title: t.polymarket, items: polymarketItems, testid: "markets-column-polymarket" },
+                      { key: "kalshi", title: t.kalshi, items: kalshiItems, testid: "markets-column-kalshi" },
+                      { key: "others", title: othersTitle, items: othersItems, testid: "markets-column-others" },
+                    ];
+
+          // Remove empty columns so there is no blank space.
+          const columns = baseColumns.filter((c) => (c.items || []).length > 0);
+
+          const spanClass = columns.length <= 1 ? "lg:col-span-12" : columns.length === 2 ? "lg:col-span-6" : "lg:col-span-4";
+
+          return (
+            <div data-testid="markets-columns" className="grid gap-4 lg:grid-cols-12">
+              {columns.length === 0 ? (
+                <div data-testid="markets-empty" className="lg:col-span-12 rounded-2xl border bg-card/70 p-6 text-sm text-muted-foreground">
+                  {langState.lang === "ru"
+                    ? "Нет рынков в кеше. Зайдите в Админ и нажмите «Обновить рынки»."
+                    : "No markets in cache yet. Go to Admin and click “Refresh markets.”"}
+                </div>
+              ) : (
+                columns.map((c) => (
+                  <ProviderColumn
+                    key={c.key}
+                    title={c.title}
+                    items={c.items}
+                    testidPrefix={c.testid}
+                    langState={langState}
+                    className={spanClass}
+                  />
+                ))
+              )}
+            </div>
+          );
+        })()
       )}
     </div>
   );
