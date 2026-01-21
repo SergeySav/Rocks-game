@@ -1145,7 +1145,7 @@ async def llm_generate_analytics_articles(stats: Dict[str, Any]) -> List[Dict[st
 async def build_platform_stats() -> Dict[str, Any]:
     total = await db.markets.count_documents({})
     by_provider = {}
-    for p in ["polymarket", "kalshi", "opinion"]:
+    for p in ["polymarket", "kalshi", "opinion", "manifold", "futuur"]:
         by_provider[p] = await db.markets.count_documents({"provider": p})
 
     priced_polymarket = await db.markets.count_documents({"provider": "polymarket", "yes_price": {"$ne": None}})
