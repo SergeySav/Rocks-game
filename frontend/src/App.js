@@ -605,8 +605,8 @@ function HomePage({ langState }) {
               <SmallPostCard
                 key={n.id}
                 href={`/news/${n.id}`}
-                title={localizedField(lang, n.title_ru, n.title_en)}
-                subtitle={localizedField(lang, n.summary_ru, n.summary_en)}
+                title={localizedField(lang, n.title_ru, n.title_en, n.title_fr, n.title_es, n.title_zh)}
+                subtitle={localizedField(lang, n.summary_ru, n.summary_en, n.summary_fr, n.summary_es, n.summary_zh)}
                 testidPrefix={`home-news-${n.id}`}
               />
             ))}
@@ -622,8 +622,8 @@ function HomePage({ langState }) {
               <SmallPostCard
                 key={a.id}
                 href={`/analytics/${a.id}`}
-                title={localizedField(lang, a.title_ru, a.title_en)}
-                subtitle={localizedField(lang, a.excerpt_ru, a.excerpt_en)}
+                title={localizedField(lang, a.title_ru, a.title_en, a.title_fr, a.title_es, a.title_zh)}
+                subtitle={localizedField(lang, a.excerpt_ru, a.excerpt_en, a.excerpt_fr, a.excerpt_es, a.excerpt_zh)}
                 testidPrefix={`home-article-${a.id}`}
               />
             ))}
