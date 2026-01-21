@@ -856,6 +856,28 @@ function MarketsPage({ langState }) {
             >
               {t.opinion}
             </Button>
+            <Button
+              data-testid="provider-manifold-button"
+              variant={provider === "manifold" ? "default" : "secondary"}
+              className="h-9 rounded-full"
+              onClick={() => {
+                setProvider("manifold");
+                load("manifold", q);
+              }}
+            >
+              Manifold
+            </Button>
+            <Button
+              data-testid="provider-futuur-button"
+              variant={provider === "futuur" ? "default" : "secondary"}
+              className="h-9 rounded-full"
+              onClick={() => {
+                setProvider("futuur");
+                load("futuur", q);
+              }}
+            >
+              Futuur
+            </Button>
           </div>
 
           <div className="flex gap-2">
