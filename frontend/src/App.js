@@ -1669,12 +1669,23 @@ function AdminPage({ langState, auth }) {
   const generateArticles = async () => {
     setGeneratingArticles(true);
     try {
-      await auth.authAxios.post(`${API}/admin/articles/generate`);
-      toast({ title: langState.lang === "ru" ? "Статьи сгенерированы" : "Articles generated" });
+      await auth.authAxios.post(`${API}/admin/articles/generate-real`);
+      toast({ title: langState.lang === "ru" ? "5 статей сгенерировано" : "5 articles generated" });
+      await loadList();
     } catch (e) {
       toast({ title: "Error", description: String(e?.response?.data?.detail || e?.message || e) });
     } finally {
       setGeneratingArticles(false);
+    }
+  };
+
+  const translateMarkets = async () => {
+    try {
+      toast({ title: langState.lang === "ru" ? "Перевод рынков..." : "Translating markets..." });
+      await auth.authAxios.post(`${API}/admin/markets/translate`);
+      toast({ title: langState.lang === "ru" ? "Рынки переведены" : "Markets translated" });
+    } catch (e) {
+      toast({ title: "Error", description: String(e?.response?.data?.detail || e?.message || e) });
     }
   };
 
