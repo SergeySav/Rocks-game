@@ -632,10 +632,21 @@ function HomePage({ langState }) {
 }
 
 function StatusRow({ name, value, testid }) {
+  // value is now an object: { status: string, count: number }
+  const status = typeof value === "object" ? value.status : value;
+  const count = typeof value === "object" ? value.count : null;
+  
   return (
     <div data-testid={testid} className="flex items-center justify-between rounded-xl border bg-background/60 px-3 py-2">
       <div className="text-muted-foreground">{name}</div>
-      <div className="font-mono text-xs text-foreground">{value}</div>
+      <div className="flex items-center gap-2">
+        {count !== null && (
+          <span className="text-xs text-muted-foreground">{count} markets</span>
+        )}
+        <span className={`font-mono text-xs ${status === "ok" ? "text-green-600" : status === "needs_token" ? "text-yellow-600" : "text-muted-foreground"}`}>
+          {status}
+        </span>
+      </div>
     </div>
   );
 }
