@@ -882,8 +882,9 @@ function MarketsPage({ langState }) {
                       { key: "others", title: othersTitle, items: othersItems, testid: "markets-column-others" },
                     ];
 
-          // Remove empty columns so there is no blank space.
-          const columns = baseColumns.filter((c) => (c.items || []).length > 0);
+          // Only remove empty columns when a specific provider tab is selected.
+          // For "All" we keep all 3 columns (even if one is empty) to preserve the intended layout.
+          const columns = provider === "all" ? baseColumns : baseColumns.filter((c) => (c.items || []).length > 0);
 
           const spanClass = columns.length <= 1 ? "lg:col-span-12" : columns.length === 2 ? "lg:col-span-6" : "lg:col-span-4";
 
