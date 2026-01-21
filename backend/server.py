@@ -528,8 +528,14 @@ def fetch_opinion_markets(limit: int = 20, page: int = 1, apikey: str = "") -> L
         title = m.get("marketTitle") or "(untitled)"
         if market_id is None:
             continue
-        url_guess = f"https://opinion.trade/market/{market_id}"
+        
+        # Correct Opinion.trade URL format
+        market_url = f"https://app.opinion.trade/market/{market_id}"
         status = m.get("statusEnum") or str(m.get("status") or "unknown")
+        
+        # Only include active markets
+        if status.lower() not in ["activated", "active", "open"]:
+            continue
 
         out.append(
             {
@@ -537,12 +543,12 @@ def fetch_opinion_markets(limit: int = 20, page: int = 1, apikey: str = "") -> L
                 "external_id": str(market_id),
                 "title": safe_text(title, 260) or "(untitled)",
                 "slug": str(market_id),
-                "url": url_guess,
+                "url": market_url,
                 "category": None,
-                "yes_price": None,
-                "no_price": None,
-                "volume_24h": None,
-                "liquidity": None,
+                "yes_price": _to_float(m.get("yesPrice")) if m.get("yesPrice") else None,
+                "no_price": _to_float(m.get("noPrice")) if m.get("noPrice") else None,
+                "volume_24h": _to_float(m.get("volume24h")),
+                "liquidity": _to_float(m.get("liquidity")),
                 "status": safe_text(status, 40) or "unknown",
                 "raw": m,
             }
