@@ -1836,6 +1836,29 @@ async def admin_import_news(payload: ImportNewsIn, _: Dict[str, Any] = Depends(r
     return {"imported": imported, "errors": errors}
 
 
+@api_router.post("/admin/markets/translate")
+async def admin_translate_markets(_: Dict[str, Any] = Depends(require_admin)):
+    """Translate all market titles that don't have translations yet."""
+    # Find markets without translations
+    cursor = db.markets.find(
+        {"title_ru": None, "title": {"$ne": None}},
+        {"_id": 0, "id": 1, "title": 1}
+    ).limit(100)
+    items = await cursor.to_list(length=100)
+    
+    if not items:
+        return {"translated": 0, "message": "No markets need translation"}
+    
+    titles_to_translate = [{"id": it["id"], "title": it["title"]} for it in items]
+    
+    try:
+        await translate_market_titles_batch(titles_to_translate)
+        return {"translated": len(titles_to_translate)}
+    except Exception as e:
+        logger.exception("Translation failed: %s", e)
+        return {"translated": 0, "error": str(e)}
+
+
 @api_router.post("/admin/articles/generate")
 async def admin_generate_articles(_: Dict[str, Any] = Depends(require_admin)):
     stats = await build_platform_stats()
@@ -1869,6 +1892,55 @@ async def admin_generate_articles(_: Dict[str, Any] = Depends(require_admin)):
         await db.articles.insert_one(doc)
         created += 1
 
+    return {"created": created}
+
+
+@api_router.post("/admin/articles/generate-real")
+async def admin_generate_real_articles(_: Dict[str, Any] = Depends(require_admin)):
+    """Generate 5 high-quality analytical articles based on real market data."""
+    # Gather real market data for analysis
+    stats = await build_platform_stats()
+    
+    # Get top markets by liquidity for each provider
+    top_markets = []
+    for provider in ["polymarket", "kalshi", "opinion", "manifold", "futuur"]:
+        cursor = db.markets.find(
+            {"provider": provider, "yes_price": {"$ne": None}},
+            {"_id": 0, "title": 1, "yes_price": 1, "liquidity": 1, "volume_24h": 1, "provider": 1}
+        ).sort([("liquidity", -1)]).limit(5)
+        items = await cursor.to_list(length=5)
+        top_markets.extend(items)
+    
+    arts = await llm_generate_real_analytics(stats, top_markets)
+    
+    created = 0
+    now = now_utc()
+    for a in arts:
+        doc = {
+            "id": str(uuid.uuid4()),
+            "title_ru": safe_text(a.get("title_ru", ""), 260) or "",
+            "title_en": safe_text(a.get("title_en", ""), 260) or "",
+            "title_fr": safe_text(a.get("title_fr", ""), 260) or "",
+            "title_es": safe_text(a.get("title_es", ""), 260) or "",
+            "title_zh": safe_text(a.get("title_zh", ""), 260) or "",
+            "excerpt_ru": safe_text(a.get("excerpt_ru", ""), 500) or "",
+            "excerpt_en": safe_text(a.get("excerpt_en", ""), 500) or "",
+            "excerpt_fr": safe_text(a.get("excerpt_fr", ""), 500) or "",
+            "excerpt_es": safe_text(a.get("excerpt_es", ""), 500) or "",
+            "excerpt_zh": safe_text(a.get("excerpt_zh", ""), 500) or "",
+            "body_ru": safe_text(a.get("body_ru", ""), 20000) or "",
+            "body_en": safe_text(a.get("body_en", ""), 20000) or "",
+            "body_fr": safe_text(a.get("body_fr", ""), 20000) or "",
+            "body_es": safe_text(a.get("body_es", ""), 20000) or "",
+            "body_zh": safe_text(a.get("body_zh", ""), 20000) or "",
+            "tags": a.get("tags", []) if isinstance(a.get("tags"), list) else [],
+            "published_at": to_iso(now),
+            "created_at": to_iso(now),
+            "updated_at": to_iso(now),
+        }
+        await db.articles.insert_one(doc)
+        created += 1
+    
     return {"created": created}
 
 
