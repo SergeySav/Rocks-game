@@ -1343,7 +1343,10 @@ async def providers_status():
 
 @api_router.get("/admin/provider-keys", response_model=ProviderKeysOut)
 async def provider_keys(_: Dict[str, Any] = Depends(require_admin)):
-    return ProviderKeysOut(opinion_apikey_set=bool(await get_opinion_apikey()))
+    return ProviderKeysOut(
+        opinion_apikey_set=bool(await get_opinion_apikey()),
+        futuur_token_set=bool(await get_futuur_token()),
+    )
 
 
 @api_router.put("/admin/provider-keys", response_model=ProviderKeysOut)
@@ -1352,7 +1355,14 @@ async def update_provider_keys(payload: ProviderKeysIn, _: Dict[str, Any] = Depe
         val = payload.opinion_apikey.strip()
         await set_setting("provider_opinion_apikey", val)
 
-    return ProviderKeysOut(opinion_apikey_set=bool(await get_opinion_apikey()))
+    if payload.futuur_token is not None:
+        val = payload.futuur_token.strip()
+        await set_setting("provider_futuur_token", val)
+
+    return ProviderKeysOut(
+        opinion_apikey_set=bool(await get_opinion_apikey()),
+        futuur_token_set=bool(await get_futuur_token()),
+    )
 
 
 # Markets
