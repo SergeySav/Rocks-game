@@ -6,7 +6,7 @@ import os
 import logging
 from pathlib import Path
 from pydantic import BaseModel, Field, ConfigDict
-from typing import List, Optional, Literal, Any, Dict
+from typing import List, Optional, Literal, Any, Dict, Tuple
 import uuid
 from datetime import datetime, timezone, timedelta
 
@@ -15,6 +15,8 @@ from passlib.context import CryptContext
 import requests
 from bs4 import BeautifulSoup
 import re
+
+from emergentintegrations.llm.chat import LlmChat, UserMessage
 
 
 ROOT_DIR = Path(__file__).parent
@@ -58,6 +60,14 @@ def to_iso(dt: datetime) -> str:
     return dt.astimezone(timezone.utc).isoformat()
 
 
+def from_iso(v: Any) -> datetime:
+    if isinstance(v, datetime):
+        return v
+    if isinstance(v, str):
+        return datetime.fromisoformat(v)
+    return now_utc()
+
+
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 
@@ -99,16 +109,7 @@ async def get_setting(key: str) -> Optional[str]:
 
 
 async def get_jwt_secret() -> str:
-    # Persisted secret (no need to edit .env)
     return await get_or_create_setting("jwt_secret", str(uuid.uuid4()))
-
-
-async def get_opinion_apikey() -> Optional[str]:
-    v = await get_setting("provider_opinion_apikey")
-    if not v:
-        return None
-    v = v.strip()
-    return v if v else None
 
 
 def create_access_token(*, subject: str, secret: str, expires_minutes: int = 60 * 24 * 14) -> str:
@@ -160,6 +161,16 @@ def _to_float(v: Any) -> Optional[float]:
         return float(v)
     except Exception:
         return None
+
+
+def _requests_get(url: str, *, timeout: int = 25, headers: Optional[Dict[str, str]] = None) -> requests.Response:
+    h = {
+        "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122 Safari/537.36",
+        "Accept": "text/html,application/json;q=0.9,*/*;q=0.8",
+    }
+    if headers:
+        h.update(headers)
+    return requests.get(url, timeout=timeout, headers=h)
 
 
 # -----------------------------
@@ -219,12 +230,24 @@ class MarketOut(BaseModel):
 
 
 class NewsIn(BaseModel):
+    # RU/EN for manual admin authoring
     title_ru: str
     title_en: str
     summary_ru: Optional[str] = ""
     summary_en: Optional[str] = ""
     body_ru: str
     body_en: str
+    # Optional extra languages (used by importer)
+    title_fr: Optional[str] = ""
+    title_es: Optional[str] = ""
+    title_zh: Optional[str] = ""
+    summary_fr: Optional[str] = ""
+    summary_es: Optional[str] = ""
+    summary_zh: Optional[str] = ""
+    body_fr: Optional[str] = ""
+    body_es: Optional[str] = ""
+    body_zh: Optional[str] = ""
+
     source_url: Optional[str] = ""
     tags: List[str] = []
     published_at: Optional[datetime] = None
@@ -236,10 +259,22 @@ class NewsOut(BaseModel):
     id: str
     title_ru: str
     title_en: str
+    title_fr: str
+    title_es: str
+    title_zh: str
+
     summary_ru: str
     summary_en: str
+    summary_fr: str
+    summary_es: str
+    summary_zh: str
+
     body_ru: str
     body_en: str
+    body_fr: str
+    body_es: str
+    body_zh: str
+
     source_url: str
     tags: List[str]
     published_at: datetime
@@ -254,6 +289,17 @@ class ArticleIn(BaseModel):
     excerpt_en: Optional[str] = ""
     body_ru: str
     body_en: str
+
+    title_fr: Optional[str] = ""
+    title_es: Optional[str] = ""
+    title_zh: Optional[str] = ""
+    excerpt_fr: Optional[str] = ""
+    excerpt_es: Optional[str] = ""
+    excerpt_zh: Optional[str] = ""
+    body_fr: Optional[str] = ""
+    body_es: Optional[str] = ""
+    body_zh: Optional[str] = ""
+
     tags: List[str] = []
     published_at: Optional[datetime] = None
 
@@ -264,10 +310,22 @@ class ArticleOut(BaseModel):
     id: str
     title_ru: str
     title_en: str
+    title_fr: str
+    title_es: str
+    title_zh: str
+
     excerpt_ru: str
     excerpt_en: str
+    excerpt_fr: str
+    excerpt_es: str
+    excerpt_zh: str
+
     body_ru: str
     body_en: str
+    body_fr: str
+    body_es: str
+    body_zh: str
+
     tags: List[str]
     published_at: datetime
     created_at: datetime
@@ -309,6 +367,10 @@ class ProviderKeysIn(BaseModel):
     opinion_apikey: Optional[str] = None
 
 
+class ImportNewsIn(BaseModel):
+    limit: int = 10
+
+
 # -----------------------------
 # Startup
 # -----------------------------
@@ -320,9 +382,11 @@ async def ensure_indexes() -> None:
     await db.comments.create_index([("entity_type", 1), ("entity_id", 1), ("created_at", -1)])
     await db.news.create_index([("published_at", -1)])
     await db.articles.create_index([("published_at", -1)])
+    await db.news.create_index("source_url", unique=True, sparse=True)
 
 
 async def seed_content_if_empty() -> None:
+    # Minimal seed for first run (RU/EN).
     news_count = await db.news.count_documents({})
     if news_count == 0:
         now = now_utc()
@@ -331,31 +395,21 @@ async def seed_content_if_empty() -> None:
                 "id": str(uuid.uuid4()),
                 "title_ru": "Запуск MVP: аналитика рынков предсказаний",
                 "title_en": "MVP launch: prediction markets analytics",
-                "summary_ru": "Мы собрали первые рынки из Polymarket и подготовили инфраструктуру для Kalshi/Opinion.",
-                "summary_en": "We pulled the first markets from Polymarket and prepared connectors for Kalshi/Opinion.",
-                "body_ru": "## Что внутри\n\n- Рынки (агрегатор)\n- Новости\n- Аналитика\n- Комментарии\n\nСледующий шаг — расширить импорт и добавить токены для источников.",
-                "body_en": "## What's inside\n\n- Markets (aggregator)\n- News\n- Analytics\n- Comments\n\nNext step: broaden import and add tokens for providers.",
+                "title_fr": "Lancement MVP : analyse des marchés de prédiction",
+                "title_es": "Lanzamiento MVP: análisis de mercados de predicción",
+                "title_zh": "MVP 上线：预测市场分析",
+                "summary_ru": "Мы собрали первые рынки и подготовили интеграции источников.",
+                "summary_en": "We pulled the first markets and prepared provider integrations.",
+                "summary_fr": "Nous avons importé les premiers marchés et préparé les intégrations.",
+                "summary_es": "Importamos los primeros mercados y preparamos integraciones.",
+                "summary_zh": "我们已导入首批市场并完成数据源集成准备。",
+                "body_ru": "## Что внутри\n\n- Рынки (агрегатор)\n- Новости\n- Аналитика\n- Комментарии\n\nДальше добавим авто‑импорт новостей и больше метрик по рынкам.",
+                "body_en": "## What's inside\n\n- Markets (aggregator)\n- News\n- Analytics\n- Comments\n\nNext: auto-import news and add more market metrics.",
+                "body_fr": "## Contenu\n\n- Marchés\n- Actualités\n- Analyses\n- Commentaires\n\nProchaine étape : import automatique des news et plus d’indicateurs.",
+                "body_es": "## Qué incluye\n\n- Mercados\n- Noticias\n- Análisis\n- Comentarios\n\nSiguiente: importar noticias automáticamente y más métricas.",
+                "body_zh": "## 功能\n\n- 市场聚合\n- 新闻\n- 分析\n- 评论\n\n下一步：自动导入新闻并增加更多指标。",
                 "source_url": "",
                 "tags": ["mvp", "platform"],
-                "published_at": to_iso(now),
-                "created_at": to_iso(now),
-                "updated_at": to_iso(now),
-            }
-        )
-
-    art_count = await db.articles.count_documents({})
-    if art_count == 0:
-        now = now_utc()
-        await db.articles.insert_one(
-            {
-                "id": str(uuid.uuid4()),
-                "title_ru": "Как читать рынки предсказаний: краткий гайд",
-                "title_en": "How to read prediction markets: a short guide",
-                "excerpt_ru": "Разбираем цены, объёмы и вероятность — без лишней математики.",
-                "excerpt_en": "Prices, volume, implied probability — without heavy math.",
-                "body_ru": "### 1) Цена как вероятность\n\nЦена YES ~ вероятность (упрощённо).\n\n### 2) Объём и ликвидность\n\nСмотрите на глубину и спред — это важнее, чем «громкий заголовок».\n\n### 3) Риски\n\nРынки могут быть неликвидны и подвержены манипуляциям.",
-                "body_en": "### 1) Price as probability\n\nYES price ~ probability (roughly).\n\n### 2) Volume & liquidity\n\nDepth and spread matter more than headlines.\n\n### 3) Risks\n\nMarkets can be illiquid and manipulable.",
-                "tags": ["education", "markets"],
                 "published_at": to_iso(now),
                 "created_at": to_iso(now),
                 "updated_at": to_iso(now),
@@ -370,23 +424,11 @@ async def startup_event():
 
 
 # -----------------------------
-# Provider Importers
+# Provider connectors (markets)
 # -----------------------------
 
 
-def _requests_get(url: str, *, timeout: int = 20, headers: Optional[Dict[str, str]] = None) -> requests.Response:
-    h = {
-        "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122 Safari/537.36",
-        "Accept": "text/html,application/json;q=0.9,*/*;q=0.8",
-    }
-    if headers:
-        h.update(headers)
-    resp = requests.get(url, timeout=timeout, headers=h)
-    return resp
-
-
 def fetch_polymarket_markets(limit: int = 75, offset: int = 0) -> List[Dict[str, Any]]:
-    # User-specified endpoint
     url = f"https://gamma-api.polymarket.com/markets?closed=false&limit={limit}&offset={offset}"
     resp = _requests_get(url, timeout=25)
     resp.raise_for_status()
@@ -427,7 +469,6 @@ def fetch_polymarket_markets(limit: int = 75, offset: int = 0) -> List[Dict[str,
 
 
 def fetch_kalshi_events(limit: int = 75) -> List[Dict[str, Any]]:
-    # User-specified public endpoint
     url = f"https://api.elections.kalshi.com/trade-api/v2/events?limit={min(limit, 200)}"
     resp = _requests_get(url, timeout=25)
     resp.raise_for_status()
@@ -441,7 +482,6 @@ def fetch_kalshi_events(limit: int = 75) -> List[Dict[str, Any]]:
         if not event_ticker:
             continue
 
-        # Best-effort public URL
         url_guess = f"https://kalshi.com/markets/{event_ticker}"
         out.append(
             {
@@ -463,8 +503,15 @@ def fetch_kalshi_events(limit: int = 75) -> List[Dict[str, Any]]:
     return out
 
 
+async def get_opinion_apikey() -> Optional[str]:
+    v = await get_setting("provider_opinion_apikey")
+    if not v:
+        return None
+    v = v.strip()
+    return v if v else None
+
+
 def fetch_opinion_markets(limit: int = 20, page: int = 1, apikey: str = "") -> List[Dict[str, Any]]:
-    # User-specified OpenAPI endpoint (header auth)
     url = f"https://openapi.opinion.trade/openapi/market?page={page}&limit={min(limit, 20)}"
     resp = _requests_get(url, timeout=25, headers={"apikey": apikey})
     resp.raise_for_status()
@@ -499,51 +546,6 @@ def fetch_opinion_markets(limit: int = 20, page: int = 1, apikey: str = "") -> L
             }
         )
 
-    return out
-
-
-# Backwards-compatible parser fallbacks (kept for resilience)
-
-def parse_kalshi_markets_fallback(limit: int = 15) -> List[Dict[str, Any]]:
-    url = "https://kalshi.com/markets"
-    resp = _requests_get(url, timeout=20)
-    if resp.status_code != 200:
-        return []
-
-    soup = BeautifulSoup(resp.text, "lxml")
-    anchors = soup.select('a[href*="/markets/"]')
-    seen = set()
-    out: List[Dict[str, Any]] = []
-    for a in anchors:
-        href = a.get("href")
-        if not href:
-            continue
-        if href in seen:
-            continue
-        seen.add(href)
-        text = " ".join(a.get_text(" ").split())
-        if not text or len(text) < 8:
-            continue
-        full_url = href if href.startswith("http") else f"https://kalshi.com{href}"
-        external_id = href.strip("/").split("/")[-1]
-        out.append(
-            {
-                "provider": "kalshi",
-                "external_id": external_id,
-                "title": safe_text(text, 260) or "(untitled)",
-                "slug": external_id,
-                "url": full_url,
-                "category": None,
-                "yes_price": None,
-                "no_price": None,
-                "volume_24h": None,
-                "liquidity": None,
-                "status": "unknown",
-                "raw": {"href": href, "text": text},
-            }
-        )
-        if len(out) >= limit:
-            break
     return out
 
 
@@ -592,7 +594,6 @@ async def upsert_markets(markets: List[Dict[str, Any]]) -> int:
 
 
 async def compute_provider_status() -> ProvidersStatus:
-    # Best-effort connectivity checks. Keep fast.
     polymarket = "ok"
     kalshi = "ok"
 
@@ -625,6 +626,336 @@ async def compute_provider_status() -> ProvidersStatus:
             opinion = f"error ({type(e).__name__})"
 
     return ProvidersStatus(polymarket=polymarket, kalshi=kalshi, opinion=opinion)
+
+
+# -----------------------------
+# News import: GDELT + AI summary/translation
+# -----------------------------
+
+
+def gdelt_fetch_candidates(limit: int = 25) -> List[Dict[str, Any]]:
+    # Rolling 3 months via start/end
+    now = datetime.utcnow()
+    start = now - timedelta(days=90)
+
+    query = '(Polymarket OR Kalshi OR "prediction market" OR "event contracts") (CFTC OR regulation OR volume OR sports OR election OR crypto)'
+
+    params = {
+        "query": query,
+        "mode": "ArtList",
+        "format": "json",
+        "startdatetime": start.strftime("%Y%m%d%H%M%S"),
+        "enddatetime": now.strftime("%Y%m%d%H%M%S"),
+        "maxrecords": str(min(limit, 250)),
+        "sort": "HybridRel",
+    }
+
+    url = "https://api.gdeltproject.org/api/v2/doc/doc"
+    resp = requests.get(url, params=params, timeout=25)
+    resp.raise_for_status()
+    data = resp.json()
+    return data.get("articles") or []
+
+
+def extract_article_evidence(url: str) -> Dict[str, str]:
+    # We don't store copyrighted full text.
+    # We only use minimal evidence (title, meta description, small excerpt) to generate a paraphrased summary.
+    try:
+        r = _requests_get(url, timeout=20)
+        if r.status_code != 200:
+            return {"meta": "", "excerpt": ""}
+        soup = BeautifulSoup(r.text, "lxml")
+
+        meta_desc = ""
+        md = soup.find("meta", attrs={"name": "description"})
+        if md and md.get("content"):
+            meta_desc = " ".join(md.get("content").split())
+
+        # Try <article> first
+        container = soup.find("article") or soup.body
+        paras = []
+        if container:
+            for p in container.find_all("p"):
+                txt = " ".join(p.get_text(" ").split())
+                if txt and len(txt) > 40:
+                    paras.append(txt)
+                if len("\n".join(paras)) > 2500:
+                    break
+
+        excerpt = "\n".join(paras)
+        excerpt = safe_text(excerpt, 2800) or ""
+
+        # If no article paragraphs, fallback to meta only
+        return {"meta": safe_text(meta_desc, 600) or "", "excerpt": excerpt}
+    except Exception:
+        return {"meta": "", "excerpt": ""}
+
+
+async def llm_summarize_translate_news(
+    *,
+    title: str,
+    source_url: str,
+    meta: str,
+    excerpt: str,
+) -> Dict[str, Any]:
+    api_key = os.environ.get("EMERGENT_LLM_KEY")
+    if not api_key:
+        raise HTTPException(status_code=500, detail="LLM key not configured")
+
+    system = (
+        "You are an editor for a multilingual news digest about prediction markets. "
+        "You must ONLY use the provided evidence (title, meta description, excerpt). "
+        "Never invent facts. Do not quote long verbatim passages. Paraphrase in your own words. "
+        "Return STRICT JSON only."
+    )
+
+    prompt = {
+        "task": "Create a short news item summary and translate it.",
+        "source_url": source_url,
+        "evidence": {
+            "title": title,
+            "meta_description": meta,
+            "excerpt": excerpt,
+        },
+        "output_schema": {
+            "title_ru": "...",
+            "title_en": "...",
+            "title_fr": "...",
+            "title_es": "...",
+            "title_zh": "...",
+            "summary_ru": "1-2 sentences",
+            "summary_en": "1-2 sentences",
+            "summary_fr": "1-2 sentences",
+            "summary_es": "1-2 sentences",
+            "summary_zh": "1-2 sentences",
+            "body_ru": "2-5 short paragraphs + bullet list (markdown)",
+            "body_en": "...",
+            "body_fr": "...",
+            "body_es": "...",
+            "body_zh": "...",
+            "tags": ["prediction markets", "kalshi", "polymarket", "regulation"],
+        },
+        "constraints": [
+            "No more than ~900 words per language.",
+            "Use neutral tone.",
+            "Include a final bullet list of 3-5 key takeaways.",
+        ],
+    }
+
+    chat = LlmChat(api_key=api_key, session_id=f"news-{uuid.uuid4()}", system_message=system).with_model(
+        "openai", "gpt-5.2"
+    )
+
+    resp = await chat.send_message(UserMessage(text=str(prompt)))
+
+    # resp can be string or object; normalize
+    text = resp if isinstance(resp, str) else str(resp)
+
+    # Try parse JSON from response
+    import json
+
+    try:
+        data = json.loads(text)
+    except Exception:
+        # Attempt to extract JSON block
+        m = re.search(r"\{.*\}", text, flags=re.S)
+        if not m:
+            raise HTTPException(status_code=500, detail="LLM returned non-JSON")
+        data = json.loads(m.group(0))
+
+    # Minimal sanitization
+    for k in [
+        "title_ru",
+        "title_en",
+        "title_fr",
+        "title_es",
+        "title_zh",
+        "summary_ru",
+        "summary_en",
+        "summary_fr",
+        "summary_es",
+        "summary_zh",
+        "body_ru",
+        "body_en",
+        "body_fr",
+        "body_es",
+        "body_zh",
+    ]:
+        data[k] = safe_text(data.get(k, ""), 12000) or ""
+
+    tags = data.get("tags")
+    if not isinstance(tags, list):
+        tags = []
+    data["tags"] = [safe_text(x, 40) for x in tags if x]
+
+    return data
+
+
+async def import_news_top10() -> Tuple[int, List[Dict[str, str]]]:
+    candidates = gdelt_fetch_candidates(limit=35)
+
+    imported = 0
+    errors: List[Dict[str, str]] = []
+
+    # Deduplicate by domain+title
+    seen = set()
+
+    for art in candidates:
+        if imported >= 10:
+            break
+
+        url = art.get("url")
+        title = art.get("title") or ""
+        if not url or not title:
+            continue
+
+        key = f"{art.get('domain','')}::{title[:120]}"
+        if key in seen:
+            continue
+        seen.add(key)
+
+        # Skip if already in DB
+        exists = await db.news.find_one({"source_url": url}, {"_id": 0, "id": 1})
+        if exists:
+            continue
+
+        evidence = extract_article_evidence(url)
+        meta = evidence.get("meta", "")
+        excerpt = evidence.get("excerpt", "")
+
+        try:
+            ai = await llm_summarize_translate_news(
+                title=title,
+                source_url=url,
+                meta=meta,
+                excerpt=excerpt,
+            )
+
+            now = now_utc()
+            doc = {
+                "id": str(uuid.uuid4()),
+                "title_ru": ai.get("title_ru", ""),
+                "title_en": ai.get("title_en", ""),
+                "title_fr": ai.get("title_fr", ""),
+                "title_es": ai.get("title_es", ""),
+                "title_zh": ai.get("title_zh", ""),
+                "summary_ru": ai.get("summary_ru", ""),
+                "summary_en": ai.get("summary_en", ""),
+                "summary_fr": ai.get("summary_fr", ""),
+                "summary_es": ai.get("summary_es", ""),
+                "summary_zh": ai.get("summary_zh", ""),
+                "body_ru": ai.get("body_ru", ""),
+                "body_en": ai.get("body_en", ""),
+                "body_fr": ai.get("body_fr", ""),
+                "body_es": ai.get("body_es", ""),
+                "body_zh": ai.get("body_zh", ""),
+                "source_url": url,
+                "tags": ai.get("tags", []),
+                "published_at": art.get("seendate") or to_iso(now),
+                "created_at": to_iso(now),
+                "updated_at": to_iso(now),
+            }
+
+            await db.news.insert_one(doc)
+            imported += 1
+        except Exception as e:
+            logger.exception("news import failed")
+            errors.append({"url": url, "error": str(e)})
+
+    return imported, errors
+
+
+async def llm_generate_analytics_articles(stats: Dict[str, Any]) -> List[Dict[str, Any]]:
+    api_key = os.environ.get("EMERGENT_LLM_KEY")
+    if not api_key:
+        raise HTTPException(status_code=500, detail="LLM key not configured")
+
+    system = (
+        "You are a multilingual analyst for prediction markets. "
+        "Write original analytical articles (not copied), using the provided platform stats and general principles. "
+        "Avoid fabricating precise claims; if unsure, state assumptions. Return STRICT JSON only."
+    )
+
+    prompt = {
+        "task": "Generate 4 analytical articles about prediction markets and cross-platform comparison.",
+        "platform_stats": stats,
+        "output_schema": {
+            "articles": [
+                {
+                    "title_ru": "",
+                    "title_en": "",
+                    "title_fr": "",
+                    "title_es": "",
+                    "title_zh": "",
+                    "excerpt_ru": "",
+                    "excerpt_en": "",
+                    "excerpt_fr": "",
+                    "excerpt_es": "",
+                    "excerpt_zh": "",
+                    "body_ru": "markdown",
+                    "body_en": "markdown",
+                    "body_fr": "markdown",
+                    "body_es": "markdown",
+                    "body_zh": "markdown",
+                    "tags": [""],
+                }
+            ]
+        },
+        "constraints": [
+            "Exactly 4 articles.",
+            "Each article: 900-1400 words per language max.",
+            "Include at least one small comparison table in markdown in EN version (others can be translated).",
+            "Topics to cover: (1) how to read odds/price, (2) liquidity/volume/spread, (3) cross-platform discrepancies & arbitrage, (4) regulation & trust."
+        ],
+    }
+
+    chat = LlmChat(api_key=api_key, session_id=f"analytics-{uuid.uuid4()}", system_message=system).with_model(
+        "openai", "gpt-5.2"
+    )
+
+    resp = await chat.send_message(UserMessage(text=str(prompt)))
+    text = resp if isinstance(resp, str) else str(resp)
+
+    import json
+
+    try:
+        data = json.loads(text)
+    except Exception:
+        m = re.search(r"\{.*\}", text, flags=re.S)
+        if not m:
+            raise HTTPException(status_code=500, detail="LLM returned non-JSON")
+        data = json.loads(m.group(0))
+
+    arts = data.get("articles")
+    if not isinstance(arts, list):
+        raise HTTPException(status_code=500, detail="LLM schema mismatch")
+
+    cleaned = []
+    for a in arts[:4]:
+        if not isinstance(a, dict):
+            continue
+        cleaned.append(a)
+    return cleaned
+
+
+async def build_platform_stats() -> Dict[str, Any]:
+    total = await db.markets.count_documents({})
+    by_provider = {}
+    for p in ["polymarket", "kalshi", "opinion"]:
+        by_provider[p] = await db.markets.count_documents({"provider": p})
+
+    priced_polymarket = await db.markets.count_documents({"provider": "polymarket", "yes_price": {"$ne": None}})
+
+    # Recent sample titles to guide analysis
+    sample = await db.markets.find({}, {"_id": 0, "provider": 1, "title": 1}).limit(12).to_list(12)
+
+    return {
+        "total_markets_cached": total,
+        "markets_by_provider": by_provider,
+        "polymarket_markets_with_prices": priced_polymarket,
+        "sample_market_titles": sample,
+        "notes": "Kalshi endpoint used is events; it may not include per-market prices in this MVP. Opinion OpenAPI list endpoint used; price fields may require token endpoints.",
+    }
 
 
 # -----------------------------
@@ -713,10 +1044,7 @@ async def provider_keys(_: Dict[str, Any] = Depends(require_admin)):
 async def update_provider_keys(payload: ProviderKeysIn, _: Dict[str, Any] = Depends(require_admin)):
     if payload.opinion_apikey is not None:
         val = payload.opinion_apikey.strip()
-        if val:
-            await set_setting("provider_opinion_apikey", val)
-        else:
-            await set_setting("provider_opinion_apikey", "")
+        await set_setting("provider_opinion_apikey", val)
 
     return ProviderKeysOut(opinion_apikey_set=bool(await get_opinion_apikey()))
 
@@ -790,8 +1118,6 @@ async def refresh_markets(payload: RefreshIn, _: Dict[str, Any] = Depends(requir
                 markets = fetch_polymarket_markets(limit=75, offset=0)
             elif p == "kalshi":
                 markets = fetch_kalshi_events(limit=75)
-                if not markets:
-                    markets = parse_kalshi_markets_fallback(limit=25)
             elif p == "opinion":
                 if not opinion_key:
                     raise Exception("Opinion apikey not set. Set it in Admin → Provider keys.")
@@ -827,6 +1153,13 @@ async def get_news(news_id: str):
 async def create_news(payload: NewsIn, _: Dict[str, Any] = Depends(require_admin)):
     now = now_utc()
     doc = payload.model_dump()
+
+    # Ensure all languages present (fallback to EN)
+    for lang in ["fr", "es", "zh"]:
+        doc[f"title_{lang}"] = doc.get(f"title_{lang}") or doc.get("title_en")
+        doc[f"summary_{lang}"] = doc.get(f"summary_{lang}") or doc.get("summary_en")
+        doc[f"body_{lang}"] = doc.get(f"body_{lang}") or doc.get("body_en")
+
     doc.update(
         {
             "id": str(uuid.uuid4()),
@@ -846,7 +1179,18 @@ async def update_news(news_id: str, payload: NewsIn, _: Dict[str, Any] = Depends
         raise HTTPException(status_code=404, detail="Not found")
     now = now_utc()
     doc = payload.model_dump()
-    doc.update({"updated_at": to_iso(now), "published_at": to_iso(payload.published_at or datetime.fromisoformat(existing["published_at"]))})
+
+    for lang in ["fr", "es", "zh"]:
+        doc[f"title_{lang}"] = doc.get(f"title_{lang}") or doc.get("title_en")
+        doc[f"summary_{lang}"] = doc.get(f"summary_{lang}") or doc.get("summary_en")
+        doc[f"body_{lang}"] = doc.get(f"body_{lang}") or doc.get("body_en")
+
+    doc.update(
+        {
+            "updated_at": to_iso(now),
+            "published_at": to_iso(payload.published_at or from_iso(existing.get("published_at"))),
+        }
+    )
     await db.news.update_one({"id": news_id}, {"$set": doc})
     updated = await db.news.find_one({"id": news_id}, {"_id": 0})
     return _coerce_news_out(updated)
@@ -878,6 +1222,12 @@ async def get_article(article_id: str):
 async def create_article(payload: ArticleIn, _: Dict[str, Any] = Depends(require_admin)):
     now = now_utc()
     doc = payload.model_dump()
+
+    for lang in ["fr", "es", "zh"]:
+        doc[f"title_{lang}"] = doc.get(f"title_{lang}") or doc.get("title_en")
+        doc[f"excerpt_{lang}"] = doc.get(f"excerpt_{lang}") or doc.get("excerpt_en")
+        doc[f"body_{lang}"] = doc.get(f"body_{lang}") or doc.get("body_en")
+
     doc.update(
         {
             "id": str(uuid.uuid4()),
@@ -897,10 +1247,16 @@ async def update_article(article_id: str, payload: ArticleIn, _: Dict[str, Any] 
         raise HTTPException(status_code=404, detail="Not found")
     now = now_utc()
     doc = payload.model_dump()
+
+    for lang in ["fr", "es", "zh"]:
+        doc[f"title_{lang}"] = doc.get(f"title_{lang}") or doc.get("title_en")
+        doc[f"excerpt_{lang}"] = doc.get(f"excerpt_{lang}") or doc.get("excerpt_en")
+        doc[f"body_{lang}"] = doc.get(f"body_{lang}") or doc.get("body_en")
+
     doc.update(
         {
             "updated_at": to_iso(now),
-            "published_at": to_iso(payload.published_at or datetime.fromisoformat(existing["published_at"])),
+            "published_at": to_iso(payload.published_at or from_iso(existing.get("published_at"))),
         }
     )
     await db.articles.update_one({"id": article_id}, {"$set": doc})
@@ -914,6 +1270,64 @@ async def delete_article(article_id: str, _: Dict[str, Any] = Depends(require_ad
     return {"ok": True}
 
 
+# Admin: content generators
+@api_router.post("/admin/news/import")
+async def admin_import_news(payload: ImportNewsIn, _: Dict[str, Any] = Depends(require_admin)):
+    limit = max(1, min(int(payload.limit or 10), 10))
+    imported, errors = await import_news_top10()
+    # If user requested fewer than 10, keep only that many by deleting newest extras
+    if imported > limit:
+        # delete most recently created beyond limit
+        ids = (
+            await db.news.find({"source_url": {"$ne": ""}}, {"_id": 0, "id": 1})
+            .sort([("created_at", -1)])
+            .skip(limit)
+            .limit(100)
+            .to_list(100)
+        )
+        if ids:
+            await db.news.delete_many({"id": {"$in": [x["id"] for x in ids]}})
+        imported = limit
+
+    return {"imported": imported, "errors": errors}
+
+
+@api_router.post("/admin/articles/generate")
+async def admin_generate_articles(_: Dict[str, Any] = Depends(require_admin)):
+    stats = await build_platform_stats()
+    arts = await llm_generate_analytics_articles(stats)
+
+    created = 0
+    now = now_utc()
+    for a in arts:
+        doc = {
+            "id": str(uuid.uuid4()),
+            "title_ru": safe_text(a.get("title_ru", ""), 260) or "",
+            "title_en": safe_text(a.get("title_en", ""), 260) or "",
+            "title_fr": safe_text(a.get("title_fr", ""), 260) or "",
+            "title_es": safe_text(a.get("title_es", ""), 260) or "",
+            "title_zh": safe_text(a.get("title_zh", ""), 260) or "",
+            "excerpt_ru": safe_text(a.get("excerpt_ru", ""), 500) or "",
+            "excerpt_en": safe_text(a.get("excerpt_en", ""), 500) or "",
+            "excerpt_fr": safe_text(a.get("excerpt_fr", ""), 500) or "",
+            "excerpt_es": safe_text(a.get("excerpt_es", ""), 500) or "",
+            "excerpt_zh": safe_text(a.get("excerpt_zh", ""), 500) or "",
+            "body_ru": safe_text(a.get("body_ru", ""), 20000) or "",
+            "body_en": safe_text(a.get("body_en", ""), 20000) or "",
+            "body_fr": safe_text(a.get("body_fr", ""), 20000) or "",
+            "body_es": safe_text(a.get("body_es", ""), 20000) or "",
+            "body_zh": safe_text(a.get("body_zh", ""), 20000) or "",
+            "tags": a.get("tags", []) if isinstance(a.get("tags"), list) else [],
+            "published_at": to_iso(now),
+            "created_at": to_iso(now),
+            "updated_at": to_iso(now),
+        }
+        await db.articles.insert_one(doc)
+        created += 1
+
+    return {"created": created}
+
+
 # Comments
 @api_router.get("/comments", response_model=List[CommentOut])
 async def list_comments(entity_type: EntityType, entity_id: str):
@@ -925,8 +1339,6 @@ async def list_comments(entity_type: EntityType, entity_id: str):
     items = await cursor.to_list(length=200)
     out: List[CommentOut] = []
     for it in items:
-        if isinstance(it.get("created_at"), str):
-            it["created_at"] = datetime.fromisoformat(it["created_at"])
         out.append(
             CommentOut(
                 id=it["id"],
@@ -935,7 +1347,7 @@ async def list_comments(entity_type: EntityType, entity_id: str):
                 user_id=it["user_id"],
                 user_display_name=it.get("user_display_name") or "User",
                 text=it.get("text") or "",
-                created_at=it["created_at"],
+                created_at=from_iso(it.get("created_at")),
             )
         )
     return out
@@ -973,49 +1385,59 @@ async def create_comment(payload: CommentIn, user: Dict[str, Any] = Depends(get_
 
 
 def _coerce_news_out(doc: Dict[str, Any]) -> NewsOut:
-    def _dt(v: Any) -> datetime:
-        if isinstance(v, datetime):
-            return v
-        if isinstance(v, str):
-            return datetime.fromisoformat(v)
-        return now_utc()
+    def _g(k: str) -> str:
+        return doc.get(k) or ""
 
     return NewsOut(
         id=doc["id"],
-        title_ru=doc.get("title_ru") or "",
-        title_en=doc.get("title_en") or "",
-        summary_ru=doc.get("summary_ru") or "",
-        summary_en=doc.get("summary_en") or "",
-        body_ru=doc.get("body_ru") or "",
-        body_en=doc.get("body_en") or "",
-        source_url=doc.get("source_url") or "",
+        title_ru=_g("title_ru"),
+        title_en=_g("title_en"),
+        title_fr=_g("title_fr") or _g("title_en"),
+        title_es=_g("title_es") or _g("title_en"),
+        title_zh=_g("title_zh") or _g("title_en"),
+        summary_ru=_g("summary_ru"),
+        summary_en=_g("summary_en"),
+        summary_fr=_g("summary_fr") or _g("summary_en"),
+        summary_es=_g("summary_es") or _g("summary_en"),
+        summary_zh=_g("summary_zh") or _g("summary_en"),
+        body_ru=_g("body_ru"),
+        body_en=_g("body_en"),
+        body_fr=_g("body_fr") or _g("body_en"),
+        body_es=_g("body_es") or _g("body_en"),
+        body_zh=_g("body_zh") or _g("body_en"),
+        source_url=_g("source_url"),
         tags=doc.get("tags") or [],
-        published_at=_dt(doc.get("published_at")),
-        created_at=_dt(doc.get("created_at")),
-        updated_at=_dt(doc.get("updated_at")),
+        published_at=from_iso(doc.get("published_at")),
+        created_at=from_iso(doc.get("created_at")),
+        updated_at=from_iso(doc.get("updated_at")),
     )
 
 
 def _coerce_article_out(doc: Dict[str, Any]) -> ArticleOut:
-    def _dt(v: Any) -> datetime:
-        if isinstance(v, datetime):
-            return v
-        if isinstance(v, str):
-            return datetime.fromisoformat(v)
-        return now_utc()
+    def _g(k: str) -> str:
+        return doc.get(k) or ""
 
     return ArticleOut(
         id=doc["id"],
-        title_ru=doc.get("title_ru") or "",
-        title_en=doc.get("title_en") or "",
-        excerpt_ru=doc.get("excerpt_ru") or "",
-        excerpt_en=doc.get("excerpt_en") or "",
-        body_ru=doc.get("body_ru") or "",
-        body_en=doc.get("body_en") or "",
+        title_ru=_g("title_ru"),
+        title_en=_g("title_en"),
+        title_fr=_g("title_fr") or _g("title_en"),
+        title_es=_g("title_es") or _g("title_en"),
+        title_zh=_g("title_zh") or _g("title_en"),
+        excerpt_ru=_g("excerpt_ru"),
+        excerpt_en=_g("excerpt_en"),
+        excerpt_fr=_g("excerpt_fr") or _g("excerpt_en"),
+        excerpt_es=_g("excerpt_es") or _g("excerpt_en"),
+        excerpt_zh=_g("excerpt_zh") or _g("excerpt_en"),
+        body_ru=_g("body_ru"),
+        body_en=_g("body_en"),
+        body_fr=_g("body_fr") or _g("body_en"),
+        body_es=_g("body_es") or _g("body_en"),
+        body_zh=_g("body_zh") or _g("body_en"),
         tags=doc.get("tags") or [],
-        published_at=_dt(doc.get("published_at")),
-        created_at=_dt(doc.get("created_at")),
-        updated_at=_dt(doc.get("updated_at")),
+        published_at=from_iso(doc.get("published_at")),
+        created_at=from_iso(doc.get("created_at")),
+        updated_at=from_iso(doc.get("updated_at")),
     )
 
 
