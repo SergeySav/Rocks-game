@@ -353,10 +353,17 @@ class CommentOut(BaseModel):
     created_at: datetime
 
 
+class ProviderStatusItem(BaseModel):
+    status: str
+    count: int
+
+
 class ProvidersStatus(BaseModel):
-    polymarket: str
-    kalshi: str
-    opinion: str
+    polymarket: ProviderStatusItem
+    kalshi: ProviderStatusItem
+    opinion: ProviderStatusItem
+    manifold: ProviderStatusItem
+    futuur: ProviderStatusItem
 
 
 class ProviderKeysOut(BaseModel):
@@ -572,40 +579,34 @@ async def upsert_markets(markets: List[Dict[str, Any]]) -> int:
 
 
 async def compute_provider_status() -> ProvidersStatus:
-    polymarket = "ok"
-    kalshi = "ok"
-
-    try:
-        r = _requests_get("https://gamma-api.polymarket.com/markets?limit=1&offset=0", timeout=10)
-        if r.status_code != 200:
-            polymarket = f"error ({r.status_code})"
-    except Exception as e:
-        polymarket = f"error ({type(e).__name__})"
-
-    try:
-        r = _requests_get("https://api.elections.kalshi.com/trade-api/v2/events?limit=1", timeout=10)
-        if r.status_code != 200:
-            kalshi = f"error ({r.status_code})"
-    except Exception as e:
-        kalshi = f"error ({type(e).__name__})"
+    # Requirement: show "ok" if at least one market is loaded for that platform.
+    counts = {
+        "polymarket": await db.markets.count_documents({"provider": "polymarket"}),
+        "kalshi": await db.markets.count_documents({"provider": "kalshi"}),
+        "opinion": await db.markets.count_documents({"provider": "opinion"}),
+        "manifold": await db.markets.count_documents({"provider": "manifold"}),
+        "futuur": await db.markets.count_documents({"provider": "futuur"}),
+    }
 
     opinion_key = await get_opinion_apikey()
-    if not opinion_key:
-        opinion = "needs_apikey"
-    else:
-        try:
-            r = _requests_get(
-                "https://openapi.opinion.trade/openapi/market?page=1&limit=1",
-                timeout=10,
-                headers={"apikey": opinion_key},
-            )
-            opinion = "ok" if r.status_code == 200 else f"error ({r.status_code})"
-        except Exception as e:
-            opinion = f"error ({type(e).__name__})"
+    futuur_token = await get_futuur_token()
 
-    # For MVP we keep the schema stable; manifold is public, futuur needs token.
-    # Expose this info via string in opinion field? No: keep existing API.
-    return ProvidersStatus(polymarket=polymarket, kalshi=kalshi, opinion=opinion)
+    def status_for(provider: str) -> str:
+        if counts[provider] > 0:
+            return "ok"
+        if provider == "opinion" and not opinion_key:
+            return "needs_token"
+        if provider == "futuur" and not futuur_token:
+            return "needs_token"
+        return "empty"
+
+    return ProvidersStatus(
+        polymarket=ProviderStatusItem(status=status_for("polymarket"), count=counts["polymarket"]),
+        kalshi=ProviderStatusItem(status=status_for("kalshi"), count=counts["kalshi"]),
+        opinion=ProviderStatusItem(status=status_for("opinion"), count=counts["opinion"]),
+        manifold=ProviderStatusItem(status=status_for("manifold"), count=counts["manifold"]),
+        futuur=ProviderStatusItem(status=status_for("futuur"), count=counts["futuur"]),
+    )
 
 
 def fetch_manifold_markets(limit: int = 50) -> List[Dict[str, Any]]:
