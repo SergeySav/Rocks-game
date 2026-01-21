@@ -713,32 +713,14 @@ async def llm_build_news_bundle(items: List[Dict[str, str]]) -> List[Dict[str, A
     prompt = {
         "task": "Create a multilingual digest of news items about prediction markets.",
         "items": items,
-        "output_schema": {
-            "news": [
-                {
-                    "source_url": "...",
-                    "title_ru": "...",
-                    "title_en": "...",
-                    "title_fr": "...",
-                    "title_es": "...",
-                    "title_zh": "...",
-                    "summary_ru": "1-2 sentences",
-                    "summary_en": "1-2 sentences",
-                    "summary_fr": "1-2 sentences",
-                    "summary_es": "1-2 sentences",
-                    "summary_zh": "1-2 sentences",
-                    "body_ru": "2-5 short paragraphs + bullet list (markdown)",
-                    "body_en": "...",
-                    "body_fr": "...",
-                    "body_es": "...",
-                    "body_zh": "...",
-                    "tags": ["prediction markets", "kalshi", "polymarket", "regulation"],
-                }
-            ]
+        "output": {
+            "news": "array of objects with these fields: source_url, title_ru/en/fr/es/zh, summary_ru/en/fr/es/zh, body_ru/en/fr/es/zh, tags"
         },
         "constraints": [
-            "Exactly return the same number of items as input.",
-            "No more than ~500 words per language per item.",
+            "Return STRICT JSON only. No markdown fences.",
+            "news must be an array with the SAME length as input items.",
+            "Each item must keep the same source_url as provided.",
+            "No more than ~380 words per language per item.",
             "Use neutral tone.",
             "Each body must end with a bullet list of 3-5 key takeaways.",
         ],
