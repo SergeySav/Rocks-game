@@ -759,7 +759,7 @@ async def llm_translate_missing(news_items: List[Dict[str, Any]]) -> List[Dict[s
         .with_params(
             response_format={"type": "json_object"},
             temperature=0.1,
-            max_tokens=4500,
+            max_tokens=5200,
             max_budget=3,
         )
     )
