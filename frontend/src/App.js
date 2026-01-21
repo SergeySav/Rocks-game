@@ -654,7 +654,17 @@ function StatusRow({ name, value, testid }) {
 function MarketCard({ market, langState }) {
   const { t } = langState;
   const providerLabel =
-    market.provider === "polymarket" ? t.polymarket : market.provider === "kalshi" ? t.kalshi : t.opinion;
+    market.provider === "polymarket"
+      ? t.polymarket
+      : market.provider === "kalshi"
+        ? t.kalshi
+        : market.provider === "opinion"
+          ? t.opinion
+          : market.provider === "manifold"
+            ? "Manifold"
+            : market.provider === "futuur"
+              ? "Futuur"
+              : market.provider;
 
   return (
     <NavLink
