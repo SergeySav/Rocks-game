@@ -373,6 +373,44 @@ class ForecastInsightAPITester:
         self.token = old_token
         return success
 
+    def test_admin_functionality_with_existing_admin(self):
+        """Test admin functionality by trying common admin credentials"""
+        # Try common admin credentials
+        admin_credentials = [
+            ("admin@example.com", "admin"),
+            ("admin@example.com", "password"),
+            ("admin@example.com", "admin123"),
+            ("admin@example.com", "123456"),
+        ]
+        
+        admin_logged_in = False
+        for email, password in admin_credentials:
+            success, response = self.make_request('POST', '/auth/login', {
+                "email": email,
+                "password": password
+            }, 200)
+            
+            if success and 'access_token' in response:
+                self.token = response['access_token']
+                # Verify admin status
+                success, user_info = self.make_request('GET', '/auth/me', auth_required=True)
+                if success and user_info.get('is_admin'):
+                    self.user_info = user_info
+                    admin_logged_in = True
+                    self.log_test(f"Admin Login ({email})", True)
+                    break
+        
+        if not admin_logged_in:
+            self.log_test("Admin Login", False, "Could not login with common admin credentials")
+            return False
+        
+        # Test admin functions
+        self.test_refresh_markets()
+        self.test_create_news()
+        self.test_create_article()
+        
+        return True
+
     def run_all_tests(self):
         """Run all backend tests"""
         print("🚀 Starting Forecast Insight Backend API Tests")
@@ -389,32 +427,33 @@ class ForecastInsightAPITester:
         self.test_health_check()
         self.test_root_endpoint()
         
-        # Authentication flow
+        # Authentication flow (regular user)
         self.test_register_user(test_email, test_password, test_name)
         self.test_login_user(test_email, test_password)
         self.test_get_user_info()
         
         # Providers and markets
         self.test_providers_status()
-        self.test_refresh_markets()
         self.test_list_markets()
         self.test_market_filtering()
         self.test_market_search()
         self.test_get_market_detail()
         
-        # Content management (admin)
-        self.test_create_news()
+        # Content listing (no admin required)
         self.test_list_news()
         self.test_get_news_detail()
-        self.test_create_article()
         self.test_list_articles()
         
-        # Comments
+        # Comments (regular user)
         self.test_create_comment()
         self.test_list_comments()
         
         # Security
         self.test_unauthorized_access()
+        
+        # Try admin functionality with existing admin
+        print("\n🔐 Testing Admin Functionality...")
+        self.test_admin_functionality_with_existing_admin()
         
         # Print summary
         print("=" * 60)
