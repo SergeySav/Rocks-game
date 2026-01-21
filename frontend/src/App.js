@@ -367,9 +367,11 @@ function useAuth() {
   return { token, me, login, register, logout, authAxios, refreshMe };
 }
 
-function localizedField(lang, ruValue, enValue) {
-  // MVP: контент хранится в RU/EN. Для FR/ES/ZH показываем EN.
+function localizedField(lang, ruValue, enValue, frValue, esValue, zhValue) {
   if (lang === "ru") return ruValue;
+  if (lang === "fr") return frValue || enValue;
+  if (lang === "es") return esValue || enValue;
+  if (lang === "zh") return zhValue || enValue;
   return enValue;
 }
 
