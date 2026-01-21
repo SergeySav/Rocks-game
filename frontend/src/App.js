@@ -296,16 +296,17 @@ const translations = {
   },
 };
 
+// Alphabetical (English names): Chinese, English, French, Russian, Spanish
 const LANG_OPTIONS = [
-  { code: "ru", label: "RU" },
+  { code: "zh", label: "中文" },
   { code: "en", label: "EN" },
   { code: "fr", label: "FR" },
+  { code: "ru", label: "RU" },
   { code: "es", label: "ES" },
-  { code: "zh", label: "中文" },
 ];
 
 function useLang() {
-  const [lang, setLang] = useState(() => localStorage.getItem("fi_lang") || "ru");
+  const [lang, setLang] = useState(() => localStorage.getItem("fi_lang") || "en");
   useEffect(() => {
     localStorage.setItem("fi_lang", lang);
   }, [lang]);
