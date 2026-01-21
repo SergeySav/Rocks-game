@@ -420,11 +420,12 @@ function useAuth() {
   return { token, me, login, register, logout, authAxios, refreshMe };
 }
 
-function localizedField(lang, ruValue, enValue, frValue, esValue, zhValue) {
-  if (lang === "ru") return ruValue;
+function localizedField(lang, ruValue, enValue, frValue, esValue, zhValue, hiValue) {
+  if (lang === "ru") return ruValue || enValue;
   if (lang === "fr") return frValue || enValue;
   if (lang === "es") return esValue || enValue;
   if (lang === "zh") return zhValue || enValue;
+  if (lang === "hi") return hiValue || enValue;
   return enValue;
 }
 
