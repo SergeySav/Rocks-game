@@ -717,13 +717,18 @@ async def translate_market_titles_batch(items: List[Dict[str, str]]) -> None:
 
 
 async def compute_provider_status() -> ProvidersStatus:
-    # Requirement: show "ok" if at least one market is loaded for that platform.
+    # Count only active markets with prices (what users actually see)
+    active_filter = {
+        "status": {"$in": ["active", "open", "Activated"]},
+        "yes_price": {"$ne": None}
+    }
+    
     counts = {
-        "polymarket": await db.markets.count_documents({"provider": "polymarket"}),
-        "kalshi": await db.markets.count_documents({"provider": "kalshi"}),
-        "opinion": await db.markets.count_documents({"provider": "opinion"}),
-        "manifold": await db.markets.count_documents({"provider": "manifold"}),
-        "futuur": await db.markets.count_documents({"provider": "futuur"}),
+        "polymarket": await db.markets.count_documents({"provider": "polymarket", **active_filter}),
+        "kalshi": await db.markets.count_documents({"provider": "kalshi", **active_filter}),
+        "opinion": await db.markets.count_documents({"provider": "opinion", "status": {"$in": ["active", "open", "Activated"]}}),
+        "manifold": await db.markets.count_documents({"provider": "manifold", **active_filter}),
+        "futuur": await db.markets.count_documents({"provider": "futuur", **active_filter}),
     }
 
     opinion_key = await get_opinion_apikey()
