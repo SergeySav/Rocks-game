@@ -733,7 +733,7 @@ async def llm_build_news_bundle(items: List[Dict[str, str]]) -> List[Dict[str, A
         .with_params(
             response_format={"type": "json_object"},
             temperature=0.2,
-            max_tokens=3000,
+            max_tokens=4200,
             max_budget=3,
         )
     )
