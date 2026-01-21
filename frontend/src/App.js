@@ -405,23 +405,18 @@ function Shell({ children, langState, auth }) {
           </nav>
 
           <div className="flex items-center gap-2">
-            <div className="flex items-center gap-2">
-              <div data-testid="lang-label" className="hidden text-xs text-muted-foreground md:block">
-                {t.language}
-              </div>
-              <Select value={lang} onValueChange={setLang}>
-                <SelectTrigger data-testid="language-select-trigger" className="h-9 w-[140px] rounded-full">
-                  <SelectValue data-testid="language-select-value" placeholder={t.language} />
-                </SelectTrigger>
-                <SelectContent>
-                  {LANG_OPTIONS.map((opt) => (
-                    <SelectItem key={opt.code} value={opt.code} data-testid={`language-select-item-${opt.code}`}>
-                      {opt.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+            <Select value={lang} onValueChange={setLang}>
+              <SelectTrigger data-testid="language-select-trigger" className="h-9 w-[80px] rounded-full">
+                <SelectValue data-testid="language-select-value" />
+              </SelectTrigger>
+              <SelectContent>
+                {LANG_OPTIONS.map((opt) => (
+                  <SelectItem key={opt.code} value={opt.code} data-testid={`language-select-item-${opt.code}`}>
+                    {opt.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
 
             {auth.me ? (
               <div className="flex items-center gap-2">
