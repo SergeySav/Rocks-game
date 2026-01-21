@@ -361,10 +361,12 @@ class ProvidersStatus(BaseModel):
 
 class ProviderKeysOut(BaseModel):
     opinion_apikey_set: bool
+    futuur_token_set: bool
 
 
 class ProviderKeysIn(BaseModel):
     opinion_apikey: Optional[str] = None
+    futuur_token: Optional[str] = None
 
 
 class ImportNewsIn(BaseModel):
