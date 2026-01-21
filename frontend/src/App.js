@@ -993,6 +993,9 @@ function MarketsPage({ langState }) {
         (() => {
           const polymarketItems = lists.polymarket || [];
           const kalshiItems = lists.kalshi || [];
+          const opinionItems = lists.opinion || [];
+          const manifoldItems = lists.manifold || [];
+          const futuurItems = lists.futuur || [];
           
           // Interleave markets from Opinion, Manifold, Futuur for variety
           const opinionList = [...(lists.opinion || [])];
