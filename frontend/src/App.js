@@ -711,8 +711,6 @@ function SmallPostCard({ href, title, subtitle, meta, testidPrefix }) {
   );
 }
 
-function MarketsPage({ langState }) {
-
 function ProviderColumn({ title, items, testidPrefix, langState, className }) {
   return (
     <div data-testid={testidPrefix} className={`space-y-3 ${className || ""}`.trim()}>
@@ -726,7 +724,10 @@ function ProviderColumn({ title, items, testidPrefix, langState, className }) {
       </div>
       <div data-testid={`${testidPrefix}-list`} className="grid gap-3">
         {items.length === 0 ? (
-          <div data-testid={`${testidPrefix}-empty`} className="rounded-2xl border bg-card/70 p-4 text-sm text-muted-foreground">
+          <div
+            data-testid={`${testidPrefix}-empty`}
+            className="rounded-2xl border bg-card/70 p-4 text-sm text-muted-foreground"
+          >
             —
           </div>
         ) : (
@@ -737,6 +738,7 @@ function ProviderColumn({ title, items, testidPrefix, langState, className }) {
   );
 }
 
+function MarketsPage({ langState }) {
   const { t } = langState;
   const [provider, setProvider] = useState("all");
   const [q, setQ] = useState("");
