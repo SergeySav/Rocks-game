@@ -1038,7 +1038,7 @@ function MarketsPage({ langState }) {
                     : "No markets in cache yet. Go to Admin and click “Refresh markets.”"}
                 </div>
               ) : (
-                allMarkets.map((m) => <MarketCard key={m.id} market={m} langState={langState} />)
+                interleavedAll.map((m) => <MarketCard key={m.id} market={m} langState={langState} />)
               )}
             </div>
           );
