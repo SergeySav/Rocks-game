@@ -630,11 +630,11 @@ async def translate_market_titles_batch(items: List[Dict[str, str]]) -> None:
         )
         
         payload = {
-            "task": "Translate these prediction market titles to RU/FR/ES/ZH",
+            "task": "Translate these prediction market titles to RU/FR/ES/ZH/HI",
             "titles": [{"id": it["id"], "en": it["title"]} for it in batch],
             "output_schema": {
                 "translations": [
-                    {"id": "same as input", "ru": "Russian (Cyrillic)", "fr": "French", "es": "Spanish", "zh": "Simplified Chinese"}
+                    {"id": "same as input", "ru": "Russian (Cyrillic)", "fr": "French", "es": "Spanish", "zh": "Simplified Chinese", "hi": "Hindi (Devanagari)"}
                 ]
             },
             "constraints": [
@@ -642,7 +642,8 @@ async def translate_market_titles_batch(items: List[Dict[str, str]]) -> None:
                 "translations array must have same length as input",
                 "Keep each id exactly as provided",
                 "Use Cyrillic for Russian",
-                "Use Simplified Chinese characters for ZH"
+                "Use Simplified Chinese characters for ZH",
+                "Use Devanagari script for Hindi (HI)"
             ]
         }
         
@@ -653,7 +654,7 @@ async def translate_market_titles_batch(items: List[Dict[str, str]]) -> None:
                 .with_params(
                     response_format={"type": "json_object"},
                     temperature=0.1,
-                    max_tokens=3000,
+                    max_tokens=4000,
                     max_budget=2,
                 )
             )
@@ -685,6 +686,7 @@ async def translate_market_titles_batch(items: List[Dict[str, str]]) -> None:
                         "title_fr": safe_text(tr.get("fr"), 300),
                         "title_es": safe_text(tr.get("es"), 300),
                         "title_zh": safe_text(tr.get("zh"), 300),
+                        "title_hi": safe_text(tr.get("hi"), 300),
                     }}
                 )
         except Exception as e:
