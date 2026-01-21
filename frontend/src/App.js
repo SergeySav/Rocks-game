@@ -1010,7 +1010,7 @@ function NewsDetailPage({ langState, auth }) {
         <CardContent>
           <div data-testid="news-detail-body" className="prose prose-zinc max-w-none dark:prose-invert">
             <ReactMarkdown remarkPlugins={[remarkGfm]}>
-              {localizedField(lang, item.body_ru, item.body_en)}
+              {localizedField(lang, item.body_ru, item.body_en, item.body_fr, item.body_es, item.body_zh)}
             </ReactMarkdown>
           </div>
         </CardContent>
@@ -1055,8 +1055,8 @@ function AnalyticsListPage({ langState }) {
           <SmallPostCard
             key={a.id}
             href={`/analytics/${a.id}`}
-            title={localizedField(lang, a.title_ru, a.title_en)}
-            subtitle={localizedField(lang, a.excerpt_ru, a.excerpt_en)}
+            title={localizedField(lang, a.title_ru, a.title_en, a.title_fr, a.title_es, a.title_zh)}
+            subtitle={localizedField(lang, a.excerpt_ru, a.excerpt_en, a.excerpt_fr, a.excerpt_es, a.excerpt_zh)}
             testidPrefix={`analytics-${a.id}`}
           />
         ))}
@@ -1122,7 +1122,7 @@ function AnalyticsDetailPage({ langState, auth }) {
         <CardContent>
           <div data-testid="analytics-detail-body" className="prose prose-zinc max-w-none dark:prose-invert">
             <ReactMarkdown remarkPlugins={[remarkGfm]}>
-              {localizedField(lang, item.body_ru, item.body_en)}
+              {localizedField(lang, item.body_ru, item.body_en, item.body_fr, item.body_es, item.body_zh)}
             </ReactMarkdown>
           </div>
         </CardContent>
