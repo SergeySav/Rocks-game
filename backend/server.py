@@ -1652,6 +1652,7 @@ async def get_market(market_id: str):
 
 class RefreshIn(BaseModel):
     provider: Optional[Provider] = None
+    translate: bool = True  # Enable translation by default
 
 
 @api_router.post("/markets/refresh")
@@ -1682,7 +1683,7 @@ async def refresh_markets(payload: RefreshIn, _: Dict[str, Any] = Depends(requir
             else:
                 markets = []
 
-            total += await upsert_markets(markets)
+            total += await upsert_markets(markets, translate=payload.translate)
         except Exception as e:
             logger.exception("refresh_markets failed for provider=%s", p)
             errors[p] = str(e)
