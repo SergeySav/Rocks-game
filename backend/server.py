@@ -880,18 +880,20 @@ async def llm_build_news_bundle(items: List[Dict[str, str]]) -> List[Dict[str, A
         # Fallbacks if the model left something blank
         fallback_title = safe_text(items[idx].get("title", ""), 260) or ""
         it["title_en"] = it.get("title_en") or fallback_title
+        it["summary_en"] = it.get("summary_en") or ""
+        it["body_en"] = it.get("body_en") or ""
+
+        # Keep placeholder translations for now; we will repair missing ones in a second pass.
         it["title_ru"] = it.get("title_ru") or it["title_en"]
         it["title_fr"] = it.get("title_fr") or it["title_en"]
         it["title_es"] = it.get("title_es") or it["title_en"]
         it["title_zh"] = it.get("title_zh") or it["title_en"]
 
-        it["summary_en"] = it.get("summary_en") or ""
         it["summary_ru"] = it.get("summary_ru") or it["summary_en"]
         it["summary_fr"] = it.get("summary_fr") or it["summary_en"]
         it["summary_es"] = it.get("summary_es") or it["summary_en"]
         it["summary_zh"] = it.get("summary_zh") or it["summary_en"]
 
-        it["body_en"] = it.get("body_en") or ""
         it["body_ru"] = it.get("body_ru") or it["body_en"]
         it["body_fr"] = it.get("body_fr") or it["body_en"]
         it["body_es"] = it.get("body_es") or it["body_en"]
@@ -903,6 +905,54 @@ async def llm_build_news_bundle(items: List[Dict[str, str]]) -> List[Dict[str, A
         it["tags"] = [safe_text(x, 40) for x in tags if x]
 
         cleaned.append(it)
+
+    # Second pass: fix missing translations (RU/ZH often left in EN)
+    to_fix: List[int] = []
+    for i, it in enumerate(cleaned):
+        if _is_missing_translation("ru", it.get("title_ru", ""), it.get("title_en", "")):
+            to_fix.append(i)
+            continue
+        if _is_missing_translation("ru", it.get("summary_ru", ""), it.get("summary_en", "")):
+            to_fix.append(i)
+            continue
+        if _is_missing_translation("zh", it.get("title_zh", ""), it.get("title_en", "")):
+            to_fix.append(i)
+            continue
+        if _is_missing_translation("zh", it.get("summary_zh", ""), it.get("summary_en", "")):
+            to_fix.append(i)
+            continue
+
+    if to_fix:
+        subset = [
+            {
+                "source_url": cleaned[i].get("source_url"),
+                "title_en": cleaned[i].get("title_en"),
+                "summary_en": cleaned[i].get("summary_en"),
+                "body_en": cleaned[i].get("body_en"),
+            }
+            for i in to_fix
+        ]
+        try:
+            fixed = await llm_translate_missing(subset)
+            # Apply
+            for j, idx in enumerate(to_fix):
+                f = fixed[j] if j < len(fixed) else {}
+                if isinstance(f, dict):
+                    cleaned[idx]["title_ru"] = safe_text(f.get("title_ru") or cleaned[idx]["title_ru"], 12000) or cleaned[idx]["title_ru"]
+                    cleaned[idx]["title_fr"] = safe_text(f.get("title_fr") or cleaned[idx]["title_fr"], 12000) or cleaned[idx]["title_fr"]
+                    cleaned[idx]["title_es"] = safe_text(f.get("title_es") or cleaned[idx]["title_es"], 12000) or cleaned[idx]["title_es"]
+                    cleaned[idx]["title_zh"] = safe_text(f.get("title_zh") or cleaned[idx]["title_zh"], 12000) or cleaned[idx]["title_zh"]
+                    cleaned[idx]["summary_ru"] = safe_text(f.get("summary_ru") or cleaned[idx]["summary_ru"], 12000) or cleaned[idx]["summary_ru"]
+                    cleaned[idx]["summary_fr"] = safe_text(f.get("summary_fr") or cleaned[idx]["summary_fr"], 12000) or cleaned[idx]["summary_fr"]
+                    cleaned[idx]["summary_es"] = safe_text(f.get("summary_es") or cleaned[idx]["summary_es"], 12000) or cleaned[idx]["summary_es"]
+                    cleaned[idx]["summary_zh"] = safe_text(f.get("summary_zh") or cleaned[idx]["summary_zh"], 12000) or cleaned[idx]["summary_zh"]
+                    cleaned[idx]["body_ru"] = safe_text(f.get("body_ru") or cleaned[idx]["body_ru"], 12000) or cleaned[idx]["body_ru"]
+                    cleaned[idx]["body_fr"] = safe_text(f.get("body_fr") or cleaned[idx]["body_fr"], 12000) or cleaned[idx]["body_fr"]
+                    cleaned[idx]["body_es"] = safe_text(f.get("body_es") or cleaned[idx]["body_es"], 12000) or cleaned[idx]["body_es"]
+                    cleaned[idx]["body_zh"] = safe_text(f.get("body_zh") or cleaned[idx]["body_zh"], 12000) or cleaned[idx]["body_zh"]
+        except Exception:
+            # Silent fallback: keep EN placeholders
+            pass
 
     return cleaned
 
