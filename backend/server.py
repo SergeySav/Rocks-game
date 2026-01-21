@@ -803,13 +803,17 @@ def _is_missing_translation(lang: str, val: str, en: str) -> bool:
     e = (en or "").strip()
     if not v:
         return True
+
     # If identical to EN, treat as missing
     if e and v == e:
         return True
+
     if lang == "ru" and not _looks_cyrillic(v):
         return True
+
     if lang == "zh" and not _looks_cjk(v):
         return True
+
     return False
 
 
