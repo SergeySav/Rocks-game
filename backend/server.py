@@ -695,10 +695,9 @@ def extract_article_evidence(url: str) -> Dict[str, str]:
 
 
 async def llm_translate_missing(news_items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """Translate EN fields into RU/FR/ES/ZH for items where translation is missing.
+    """Translate EN fields into RU/FR/ES/ZH.
 
-    Input items must contain: source_url, title_en, summary_en, body_en.
-    Returns a list with same order.
+    Returns a list with the same order and same length as input.
     """
     api_key = os.environ.get("EMERGENT_LLM_KEY")
     if not api_key:
@@ -706,7 +705,7 @@ async def llm_translate_missing(news_items: List[Dict[str, Any]]) -> List[Dict[s
 
     system = (
         "You are a professional translator for a fintech news digest. "
-        "Translate EN to RU (Russian), FR (French), ES (Spanish), ZH (Simplified Chinese). "
+        "Translate EN to RU (Russian, Cyrillic), FR (French), ES (Spanish), ZH (Simplified Chinese). "
         "Return STRICT JSON only."
     )
 
@@ -736,7 +735,7 @@ async def llm_translate_missing(news_items: List[Dict[str, Any]]) -> List[Dict[s
                     "body_ru": "Russian markdown",
                     "body_fr": "French markdown",
                     "body_es": "Spanish markdown",
-                    "body_zh": "Simplified Chinese markdown"
+                    "body_zh": "Simplified Chinese markdown",
                 }
             ]
         },
@@ -748,8 +747,7 @@ async def llm_translate_missing(news_items: List[Dict[str, Any]]) -> List[Dict[s
             "Use Cyrillic characters for Russian fields.",
             "Use Simplified Chinese characters for ZH fields.",
             "Do not add any facts, only translate.",
-            "Keep it concise: each body <= 1200 characters.",
-            "Each body ends with 3 bullet takeaways."
+            "Keep it concise."
         ],
     }
 
@@ -781,9 +779,13 @@ async def llm_translate_missing(news_items: List[Dict[str, Any]]) -> List[Dict[s
     if not isinstance(out, list):
         raise HTTPException(status_code=500, detail="LLM schema mismatch")
 
+    if len(out) != len(news_items):
+        raise HTTPException(status_code=500, detail="LLM returned wrong length")
+
     cleaned: List[Dict[str, Any]] = []
     for it in out:
         if not isinstance(it, dict):
+            cleaned.append({})
             continue
         cleaned.append(it)
 
@@ -992,8 +994,7 @@ async def llm_build_news_bundle(items: List[Dict[str, str]]) -> List[Dict[str, A
                     cleaned[idx]["body_es"] = safe_text(f.get("body_es") or cleaned[idx]["body_es"], 12000) or cleaned[idx]["body_es"]
                     cleaned[idx]["body_zh"] = safe_text(f.get("body_zh") or cleaned[idx]["body_zh"], 12000) or cleaned[idx]["body_zh"]
         except Exception:
-            # Silent fallback: keep EN placeholders
-            pass
+            logger.exception("news translation repair failed")
 
     return cleaned
 
