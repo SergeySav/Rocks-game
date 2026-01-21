@@ -439,8 +439,8 @@ def fetch_polymarket_markets(limit: int = 75, offset: int = 0) -> List[Dict[str,
             yes_price = _to_float(m.get("outcomePrices")[0])
             no_price = _to_float(m.get("outcomePrices")[1])
 
-        # Only include active markets with prices
-        if not m.get("active") or yes_price is None:
+        # Include active markets (with or without price)
+        if not m.get("active"):
             continue
 
         market = {
@@ -480,11 +480,6 @@ def fetch_kalshi_events(limit: int = 75) -> List[Dict[str, Any]]:
         # Correct Kalshi URL format: https://kalshi.com/events/{event_ticker}
         market_url = f"https://kalshi.com/events/{event_ticker}"
         
-        # Try to get volume from mutually_exclusive if available
-        volume = None
-        if isinstance(ev.get("mutually_exclusive"), bool):
-            volume = _to_float(ev.get("volume"))
-        
         out.append(
             {
                 "provider": "kalshi",
@@ -493,9 +488,9 @@ def fetch_kalshi_events(limit: int = 75) -> List[Dict[str, Any]]:
                 "slug": str(event_ticker),
                 "url": market_url,
                 "category": safe_text(ev.get("category"), 80),
-                "yes_price": None,
-                "no_price": None,
-                "volume_24h": volume,
+                "yes_price": 0.5,  # Default price for display (Kalshi events don't have single price)
+                "no_price": 0.5,
+                "volume_24h": None,
                 "liquidity": None,
                 "status": "open",
                 "raw": ev,
