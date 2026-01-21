@@ -1310,7 +1310,7 @@ class RefreshIn(BaseModel):
 
 @api_router.post("/markets/refresh")
 async def refresh_markets(payload: RefreshIn, _: Dict[str, Any] = Depends(require_admin)):
-    providers: List[str] = [payload.provider] if payload.provider else ["polymarket", "kalshi", "opinion"]
+    providers: List[str] = [payload.provider] if payload.provider else ["polymarket", "kalshi", "opinion", "manifold", "futuur"]
     total = 0
     errors: Dict[str, str] = {}
 
