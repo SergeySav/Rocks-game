@@ -767,11 +767,12 @@ function MarketsPage({ langState }) {
   });
   const [loading, setLoading] = useState(true);
 
-  const fetchProvider = async (p, nextQ) => {
+  const fetchProvider = async (p, nextQ, currentLang) => {
     const params = new URLSearchParams();
     params.set("limit", "60");
     params.set("offset", "0");
     params.set("provider", p);
+    params.set("lang", currentLang);
     if (nextQ.trim()) params.set("q", nextQ.trim());
     const res = await axios.get(`${API}/markets?${params.toString()}`);
     return res.data || [];
@@ -784,15 +785,15 @@ function MarketsPage({ langState }) {
         if (nextProvider === "all") {
           // Fetch each provider so "All" really shows all markets (grouped)
           const [pm, ka, op, ma, fu] = await Promise.all([
-            fetchProvider("polymarket", nextQ),
-            fetchProvider("kalshi", nextQ),
-            fetchProvider("opinion", nextQ),
-            fetchProvider("manifold", nextQ),
-            fetchProvider("futuur", nextQ),
+            fetchProvider("polymarket", nextQ, langState.lang),
+            fetchProvider("kalshi", nextQ, langState.lang),
+            fetchProvider("opinion", nextQ, langState.lang),
+            fetchProvider("manifold", nextQ, langState.lang),
+            fetchProvider("futuur", nextQ, langState.lang),
           ]);
           setLists({ polymarket: pm, kalshi: ka, opinion: op, manifold: ma, futuur: fu });
         } else {
-          const one = await fetchProvider(nextProvider, nextQ);
+          const one = await fetchProvider(nextProvider, nextQ, langState.lang);
           setLists({ polymarket: [], kalshi: [], opinion: [], manifold: [], futuur: [], [nextProvider]: one });
         }
       } catch (e) {
@@ -801,7 +802,7 @@ function MarketsPage({ langState }) {
         setLoading(false);
       }
     },
-    [provider, q]
+    [provider, q, langState.lang]
   );
 
   useEffect(() => {
