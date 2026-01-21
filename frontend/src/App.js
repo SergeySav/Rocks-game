@@ -1494,6 +1494,30 @@ function AdminPage({ langState, auth }) {
     }
   };
 
+  const importNews = async () => {
+    setImportingNews(true);
+    try {
+      await auth.authAxios.post(`${API}/admin/news/import`, { limit: 10 });
+      toast({ title: langState.lang === "ru" ? "Новости импортированы" : "News imported" });
+    } catch (e) {
+      toast({ title: "Error", description: String(e?.response?.data?.detail || e?.message || e) });
+    } finally {
+      setImportingNews(false);
+    }
+  };
+
+  const generateArticles = async () => {
+    setGeneratingArticles(true);
+    try {
+      await auth.authAxios.post(`${API}/admin/articles/generate`);
+      toast({ title: langState.lang === "ru" ? "Статьи сгенерированы" : "Articles generated" });
+    } catch (e) {
+      toast({ title: "Error", description: String(e?.response?.data?.detail || e?.message || e) });
+    } finally {
+      setGeneratingArticles(false);
+    }
+  };
+
   return (
     <div data-testid="admin-page" className="space-y-5">
       <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
