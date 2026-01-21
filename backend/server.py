@@ -1438,6 +1438,13 @@ async def refresh_markets(payload: RefreshIn, _: Dict[str, Any] = Depends(requir
                 if not opinion_key:
                     raise Exception("Opinion apikey not set. Set it in Admin → Provider keys.")
                 markets = fetch_opinion_markets(limit=20, page=1, apikey=opinion_key)
+            elif p == "manifold":
+                markets = fetch_manifold_markets(limit=50)
+            elif p == "futuur":
+                futuur_token = await get_futuur_token()
+                if not futuur_token:
+                    raise Exception("Futuur token not set. Set it in Admin → Provider keys.")
+                markets = fetch_futuur_markets(limit=50, offset=0, token=futuur_token)
             else:
                 markets = []
 
