@@ -375,7 +375,7 @@ class ForecastInsightAPITester:
 
     def test_admin_functionality_with_existing_admin(self):
         """Test admin functionality by trying common admin credentials"""
-        # Try common admin credentials
+        # Try common admin credentials (admin password was set to 'admin')
         admin_credentials = [
             ("admin@example.com", "admin"),
             ("admin@example.com", "password"),
