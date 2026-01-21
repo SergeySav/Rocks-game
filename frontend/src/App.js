@@ -827,10 +827,28 @@ function MarketsPage({ langState }) {
           Loading…
         </div>
       ) : (
-        <div data-testid="markets-grid" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {items.map((m) => (
-            <MarketCard key={m.id} market={m} langState={langState} />
-          ))}
+        <div data-testid="markets-columns" className="grid gap-4 lg:grid-cols-12">
+          <ProviderColumn
+            title={t.polymarket}
+            items={items.filter((x) => x.provider === "polymarket")}
+            testidPrefix="markets-column-polymarket"
+            langState={langState}
+            className="lg:col-span-4"
+          />
+          <ProviderColumn
+            title={t.kalshi}
+            items={items.filter((x) => x.provider === "kalshi")}
+            testidPrefix="markets-column-kalshi"
+            langState={langState}
+            className="lg:col-span-4"
+          />
+          <ProviderColumn
+            title={langState.lang === "ru" ? "Остальные" : langState.lang === "fr" ? "Autres" : langState.lang === "es" ? "Otros" : langState.lang === "zh" ? "其他" : "Others"}
+            items={items.filter((x) => x.provider !== "polymarket" && x.provider !== "kalshi")}
+            testidPrefix="markets-column-others"
+            langState={langState}
+            className="lg:col-span-4"
+          />
         </div>
       )}
     </div>

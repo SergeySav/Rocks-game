@@ -389,35 +389,8 @@ async def ensure_indexes() -> None:
 
 
 async def seed_content_if_empty() -> None:
-    # Minimal seed for first run (RU/EN).
-    news_count = await db.news.count_documents({})
-    if news_count == 0:
-        now = now_utc()
-        await db.news.insert_one(
-            {
-                "id": str(uuid.uuid4()),
-                "title_ru": "Запуск MVP: аналитика рынков предсказаний",
-                "title_en": "MVP launch: prediction markets analytics",
-                "title_fr": "Lancement MVP : analyse des marchés de prédiction",
-                "title_es": "Lanzamiento MVP: análisis de mercados de predicción",
-                "title_zh": "MVP 上线：预测市场分析",
-                "summary_ru": "Мы собрали первые рынки и подготовили интеграции источников.",
-                "summary_en": "We pulled the first markets and prepared provider integrations.",
-                "summary_fr": "Nous avons importé les premiers marchés et préparé les intégrations.",
-                "summary_es": "Importamos los primeros mercados y preparamos integraciones.",
-                "summary_zh": "我们已导入首批市场并完成数据源集成准备。",
-                "body_ru": "## Что внутри\n\n- Рынки (агрегатор)\n- Новости\n- Аналитика\n- Комментарии\n\nДальше добавим авто‑импорт новостей и больше метрик по рынкам.",
-                "body_en": "## What's inside\n\n- Markets (aggregator)\n- News\n- Analytics\n- Comments\n\nNext: auto-import news and add more market metrics.",
-                "body_fr": "## Contenu\n\n- Marchés\n- Actualités\n- Analyses\n- Commentaires\n\nProchaine étape : import automatique des news et plus d’indicateurs.",
-                "body_es": "## Qué incluye\n\n- Mercados\n- Noticias\n- Análisis\n- Comentarios\n\nSiguiente: importar noticias automáticamente y más métricas.",
-                "body_zh": "## 功能\n\n- 市场聚合\n- 新闻\n- 分析\n- 评论\n\n下一步：自动导入新闻并增加更多指标。",
-                "source_url": "",
-                "tags": ["mvp", "platform"],
-                "published_at": to_iso(now),
-                "created_at": to_iso(now),
-                "updated_at": to_iso(now),
-            }
-        )
+    # No default placeholder content. Content is added via admin import/generation.
+    return
 
 
 @app.on_event("startup")
