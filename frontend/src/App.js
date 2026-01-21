@@ -1026,16 +1026,7 @@ function MarketsPage({ langState }) {
                     : "No markets in cache yet. Go to Admin and click “Refresh markets.”"}
                 </div>
               ) : (
-                columns.map((c) => (
-                  <ProviderColumn
-                    key={c.key}
-                    title={c.title}
-                    items={c.items}
-                    testidPrefix={c.testid}
-                    langState={langState}
-                    className={spanClass}
-                  />
-                ))
+                allMarkets.map((m) => <MarketCard key={m.id} market={m} langState={langState} />)
               )}
             </div>
           );
