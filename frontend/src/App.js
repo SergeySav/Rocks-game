@@ -1018,7 +1018,7 @@ function MarketsPage({ langState }) {
           const allMarkets = [...polymarketItems, ...kalshiItems, ...interleavedOthers];
 
           return (
-            <div data-testid="markets-columns" className="grid gap-4 lg:grid-cols-12">
+            <div data-testid="markets-grid" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {columns.length === 0 ? (
                 <div data-testid="markets-empty" className="lg:col-span-12 rounded-2xl border bg-card/70 p-6 text-sm text-muted-foreground">
                   {langState.lang === "ru"
