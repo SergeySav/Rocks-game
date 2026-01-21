@@ -217,6 +217,11 @@ class MarketOut(BaseModel):
     id: str
     provider: Provider
     title: str
+    title_en: Optional[str] = None
+    title_ru: Optional[str] = None
+    title_fr: Optional[str] = None
+    title_es: Optional[str] = None
+    title_zh: Optional[str] = None
     url: str
     slug: Optional[str] = None
     external_id: Optional[str] = None
