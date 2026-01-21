@@ -1,53 +1,1482 @@
-import { useEffect } from "react";
-import "@/App.css";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { BrowserRouter, Routes, Route, NavLink, useNavigate, useParams } from "react-router-dom";
 import axios from "axios";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+
+import "@/App.css";
+import "@/index.css";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Separator } from "@/components/ui/separator";
+import { toast } from "@/hooks/use-toast";
+import { Toaster } from "@/components/ui/toaster";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
-const Home = () => {
-  const helloWorldApi = async () => {
+// ---------------- i18n ----------------
+const translations = {
+  ru: {
+    brand: "Forecast Insight",
+    tagline: "Информационно‑аналитическая система на базе рынков предсказаний",
+    markets: "Рынки",
+    news: "Новости",
+    analytics: "Аналитика",
+    admin: "Админ",
+    login: "Вход",
+    register: "Регистрация",
+    logout: "Выйти",
+    trendingMarkets: "Трендовые рынки",
+    latestNews: "Последние новости",
+    latestAnalytics: "Свежая аналитика",
+    refreshMarkets: "Обновить рынки",
+    provider: "Источник",
+    search: "Поиск",
+    all: "Все",
+    polymarket: "Polymarket",
+    kalshi: "Kalshi",
+    opinion: "Opinion.trade",
+    openOnSite: "Открыть на площадке",
+    comments: "Комментарии",
+    writeComment: "Написать комментарий",
+    commentPlaceholder: "Ваш комментарий…",
+    send: "Отправить",
+    needLoginToComment: "Чтобы комментировать, войдите в аккаунт.",
+    email: "Email",
+    password: "Пароль",
+    displayName: "Имя",
+    createAccount: "Создать аккаунт",
+    signIn: "Войти",
+    createPost: "Создать",
+    editPost: "Сохранить",
+    deletePost: "Удалить",
+    titleRu: "Заголовок (RU)",
+    titleEn: "Заголовок (EN)",
+    summaryRu: "Кратко (RU)",
+    summaryEn: "Summary (EN)",
+    bodyRu: "Текст (RU, Markdown)",
+    bodyEn: "Body (EN, Markdown)",
+    tags: "Теги (через запятую)",
+    sourceUrl: "Ссылка на источник (опц.)",
+    excerptRu: "Экстракт (RU)",
+    excerptEn: "Excerpt (EN)",
+    providersStatus: "Статус источников",
+    fetchedAt: "обновлено",
+  },
+  en: {
+    brand: "Forecast Insight",
+    tagline: "An information & analytics system powered by prediction markets",
+    markets: "Markets",
+    news: "News",
+    analytics: "Analytics",
+    admin: "Admin",
+    login: "Login",
+    register: "Register",
+    logout: "Logout",
+    trendingMarkets: "Trending markets",
+    latestNews: "Latest news",
+    latestAnalytics: "Latest analytics",
+    refreshMarkets: "Refresh markets",
+    provider: "Provider",
+    search: "Search",
+    all: "All",
+    polymarket: "Polymarket",
+    kalshi: "Kalshi",
+    opinion: "Opinion.trade",
+    openOnSite: "Open on provider",
+    comments: "Comments",
+    writeComment: "Write a comment",
+    commentPlaceholder: "Your comment…",
+    send: "Send",
+    needLoginToComment: "Please login to comment.",
+    email: "Email",
+    password: "Password",
+    displayName: "Name",
+    createAccount: "Create account",
+    signIn: "Sign in",
+    createPost: "Create",
+    editPost: "Save",
+    deletePost: "Delete",
+    titleRu: "Title (RU)",
+    titleEn: "Title (EN)",
+    summaryRu: "Summary (RU)",
+    summaryEn: "Summary (EN)",
+    bodyRu: "Body (RU, Markdown)",
+    bodyEn: "Body (EN, Markdown)",
+    tags: "Tags (comma-separated)",
+    sourceUrl: "Source URL (optional)",
+    excerptRu: "Excerpt (RU)",
+    excerptEn: "Excerpt (EN)",
+    providersStatus: "Providers status",
+    fetchedAt: "updated",
+  },
+};
+
+function useLang() {
+  const [lang, setLang] = useState(() => localStorage.getItem("fi_lang") || "ru");
+  useEffect(() => {
+    localStorage.setItem("fi_lang", lang);
+  }, [lang]);
+  const t = translations[lang] || translations.ru;
+  return { lang, setLang, t };
+}
+
+function useAuth() {
+  const [token, setToken] = useState(() => localStorage.getItem("fi_token") || "");
+  const [me, setMe] = useState(null);
+
+  const authAxios = useMemo(() => {
+    const instance = axios.create();
+    instance.interceptors.request.use((config) => {
+      if (token) config.headers.Authorization = `Bearer ${token}`;
+      return config;
+    });
+    return instance;
+  }, [token]);
+
+  const refreshMe = async () => {
+    if (!token) {
+      setMe(null);
+      return;
+    }
     try {
-      const response = await axios.get(`${API}/`);
-      console.log(response.data.message);
+      const res = await authAxios.get(`${API}/auth/me`);
+      setMe(res.data);
     } catch (e) {
-      console.error(e, `errored out requesting / api`);
+      setMe(null);
     }
   };
 
   useEffect(() => {
-    helloWorldApi();
+    refreshMe();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token]);
+
+  const login = async (email, password) => {
+    const res = await axios.post(`${API}/auth/login`, { email, password });
+    localStorage.setItem("fi_token", res.data.access_token);
+    setToken(res.data.access_token);
+  };
+
+  const logout = () => {
+    localStorage.removeItem("fi_token");
+    setToken("");
+    setMe(null);
+  };
+
+  const register = async (email, password, displayName) => {
+    await axios.post(`${API}/auth/register`, { email, password, display_name: displayName });
+    await login(email, password);
+  };
+
+  return { token, me, login, register, logout, authAxios, refreshMe };
+}
+
+function Shell({ children, langState, auth }) {
+  const { lang, setLang, t } = langState;
+
+  return (
+    <div data-testid="app-shell" className="min-h-screen bg-[radial-gradient(80%_60%_at_20%_10%,rgba(120,119,198,0.18),transparent_60%),radial-gradient(60%_50%_at_90%_20%,rgba(34,211,238,0.12),transparent_55%),linear-gradient(180deg,hsl(var(--background))_0%,hsl(var(--background))_100%)]">
+      <header className="sticky top-0 z-40 border-b bg-background/70 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
+          <div className="flex items-center gap-3">
+            <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-zinc-900 via-zinc-800 to-zinc-700 ring-1 ring-zinc-200/20 dark:ring-zinc-800/60" />
+            <div>
+              <div data-testid="brand-title" className="text-sm font-semibold tracking-wide text-foreground">
+                {t.brand}
+              </div>
+              <div data-testid="brand-tagline" className="text-xs text-muted-foreground">
+                {t.tagline}
+              </div>
+            </div>
+          </div>
+
+          <nav className="hidden items-center gap-1 md:flex">
+            <TopLink to="/" label={t.brand} testid="nav-home-link" end />
+            <TopLink to="/markets" label={t.markets} testid="nav-markets-link" />
+            <TopLink to="/news" label={t.news} testid="nav-news-link" />
+            <TopLink to="/analytics" label={t.analytics} testid="nav-analytics-link" />
+            {auth.me?.is_admin ? <TopLink to="/admin" label={t.admin} testid="nav-admin-link" /> : null}
+          </nav>
+
+          <div className="flex items-center gap-2">
+            <Button
+              data-testid="lang-toggle-button"
+              variant="secondary"
+              className="h-9 rounded-full"
+              onClick={() => setLang(lang === "ru" ? "en" : "ru")}
+            >
+              {lang === "ru" ? "RU" : "EN"}
+            </Button>
+            {auth.me ? (
+              <div className="flex items-center gap-2">
+                <div data-testid="current-user-chip" className="hidden rounded-full border px-3 py-1 text-xs text-muted-foreground md:block">
+                  {auth.me.display_name}
+                </div>
+                <Button data-testid="logout-button" variant="default" className="h-9 rounded-full" onClick={auth.logout}>
+                  {t.logout}
+                </Button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2">
+                <NavLink
+                  data-testid="login-link"
+                  to="/login"
+                  className={({ isActive }) =>
+                    `rounded-full px-3 py-2 text-sm ${isActive ? "bg-muted" : "hover:bg-muted"}`
+                  }
+                >
+                  {t.login}
+                </NavLink>
+                <Button data-testid="register-link" asChild className="h-9 rounded-full">
+                  <NavLink to="/register">{t.register}</NavLink>
+                </Button>
+              </div>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-6xl px-4 py-8">{children}</main>
+
+      <footer className="border-t bg-background/40">
+        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 text-xs text-muted-foreground md:flex-row md:items-center md:justify-between">
+          <div data-testid="footer-left">© {new Date().getFullYear()} Forecast Insight</div>
+          <div data-testid="footer-right">Polymarket • Kalshi • Opinion.trade</div>
+        </div>
+      </footer>
+
+      <Toaster />
+    </div>
+  );
+}
+
+function TopLink({ to, label, testid, end }) {
+  return (
+    <NavLink
+      data-testid={testid}
+      to={to}
+      end={end}
+      className={({ isActive }) =>
+        `rounded-full px-3 py-2 text-sm transition-colors ${
+          isActive ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"
+        }`
+      }
+    >
+      {label}
+    </NavLink>
+  );
+}
+
+// ---------------- Pages ----------------
+
+function HomePage({ langState }) {
+  const { t, lang } = langState;
+  const [markets, setMarkets] = useState([]);
+  const [news, setNews] = useState([]);
+  const [articles, setArticles] = useState([]);
+  const [providers, setProviders] = useState(null);
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const [m, n, a, p] = await Promise.all([
+          axios.get(`${API}/markets?limit=6&offset=0`),
+          axios.get(`${API}/news?limit=4&offset=0`),
+          axios.get(`${API}/articles?limit=4&offset=0`),
+          axios.get(`${API}/providers/status`),
+        ]);
+        setMarkets(m.data || []);
+        setNews(n.data || []);
+        setArticles(a.data || []);
+        setProviders(p.data);
+      } catch (e) {
+        toast({ title: "API error", description: String(e?.message || e) });
+      }
+    };
+    load();
   }, []);
 
   return (
-    <div>
-      <header className="App-header">
-        <a
-          className="App-link"
-          href="https://emergent.sh"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <img src="https://avatars.githubusercontent.com/in/1201222?s=120&u=2686cf91179bbafbc7a71bfbc43004cf9ae1acea&v=4" />
-        </a>
-        <p className="mt-5">Building something incredible ~!</p>
-      </header>
+    <div data-testid="home-page" className="space-y-8">
+      <section className="grid gap-4 md:grid-cols-12">
+        <div className="md:col-span-7">
+          <div className="rounded-2xl border bg-card/70 p-6 shadow-sm">
+            <h1 data-testid="home-title" className="text-4xl sm:text-5xl lg:text-6xl font-semibold tracking-tight">
+              {t.tagline}
+            </h1>
+            <p data-testid="home-subtitle" className="mt-4 text-base md:text-lg text-muted-foreground">
+              {lang === "ru"
+                ? "Рынки, новости и статьи — в одном месте. Мы собираем данные из популярных площадок и даём удобный обзор."
+                : "Markets, news and articles in one place. We aggregate data from major venues and make it easy to browse."}
+            </p>
+            <div className="mt-6 flex flex-wrap gap-2">
+              <Badge data-testid="hero-badge-1" variant="secondary" className="rounded-full">
+                {lang === "ru" ? "Публичные данные" : "Public data"}
+              </Badge>
+              <Badge data-testid="hero-badge-2" variant="secondary" className="rounded-full">
+                {lang === "ru" ? "Кэш в базе" : "DB cache"}
+              </Badge>
+              <Badge data-testid="hero-badge-3" variant="secondary" className="rounded-full">
+                {lang === "ru" ? "Комментарии" : "Comments"}
+              </Badge>
+            </div>
+          </div>
+        </div>
+
+        <div className="md:col-span-5">
+          <Card className="rounded-2xl bg-card/70">
+            <CardHeader>
+              <CardTitle data-testid="providers-status-title">{t.providersStatus}</CardTitle>
+              <CardDescription data-testid="providers-status-subtitle">
+                {lang === "ru" ? "Что доступно прямо сейчас" : "What's available right now"}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {providers ? (
+                <div data-testid="providers-status-list" className="space-y-2 text-sm">
+                  <StatusRow name={t.polymarket} value={providers.polymarket} testid="provider-status-polymarket" />
+                  <StatusRow name={t.kalshi} value={providers.kalshi} testid="provider-status-kalshi" />
+                  <StatusRow name={t.opinion} value={providers.opinion} testid="provider-status-opinion" />
+                </div>
+              ) : (
+                <div data-testid="providers-status-loading" className="text-sm text-muted-foreground">
+                  Loading…
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </section>
+
+      <section className="grid gap-4 md:grid-cols-12">
+        <div className="md:col-span-7 space-y-4">
+          <div className="flex items-end justify-between">
+            <h2 data-testid="home-trending-markets-title" className="text-xl font-semibold">
+              {t.trendingMarkets}
+            </h2>
+            <NavLink data-testid="home-markets-more-link" to="/markets" className="text-sm text-muted-foreground hover:text-foreground">
+              {lang === "ru" ? "Все рынки →" : "All markets →"}
+            </NavLink>
+          </div>
+
+          <div data-testid="home-markets-grid" className="grid gap-3 sm:grid-cols-2">
+            {markets.map((m) => (
+              <MarketCard key={m.id} market={m} langState={langState} />
+            ))}
+          </div>
+        </div>
+
+        <div className="md:col-span-5 space-y-4">
+          <h2 data-testid="home-latest-news-title" className="text-xl font-semibold">
+            {t.latestNews}
+          </h2>
+          <div className="space-y-3">
+            {news.map((n) => (
+              <SmallPostCard
+                key={n.id}
+                href={`/news/${n.id}`}
+                title={lang === "ru" ? n.title_ru : n.title_en}
+                subtitle={lang === "ru" ? n.summary_ru : n.summary_en}
+                testidPrefix={`home-news-${n.id}`}
+              />
+            ))}
+          </div>
+
+          <Separator />
+
+          <h2 data-testid="home-latest-analytics-title" className="text-xl font-semibold">
+            {t.latestAnalytics}
+          </h2>
+          <div className="space-y-3">
+            {articles.map((a) => (
+              <SmallPostCard
+                key={a.id}
+                href={`/analytics/${a.id}`}
+                title={lang === "ru" ? a.title_ru : a.title_en}
+                subtitle={lang === "ru" ? a.excerpt_ru : a.excerpt_en}
+                testidPrefix={`home-article-${a.id}`}
+              />
+            ))}
+          </div>
+        </div>
+      </section>
     </div>
   );
-};
+}
+
+function StatusRow({ name, value, testid }) {
+  return (
+    <div data-testid={testid} className="flex items-center justify-between rounded-xl border bg-background/60 px-3 py-2">
+      <div className="text-muted-foreground">{name}</div>
+      <div className="font-mono text-xs text-foreground">{value}</div>
+    </div>
+  );
+}
+
+function MarketCard({ market, langState }) {
+  const { t } = langState;
+  const providerLabel =
+    market.provider === "polymarket" ? t.polymarket : market.provider === "kalshi" ? t.kalshi : t.opinion;
+
+  return (
+    <NavLink
+      data-testid={`market-card-link-${market.id}`}
+      to={`/markets/${market.id}`}
+      className="group block rounded-2xl border bg-card/70 p-4 shadow-sm transition-colors hover:bg-card"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <div data-testid={`market-card-provider-${market.id}`} className="text-xs text-muted-foreground">
+            {providerLabel}
+          </div>
+          <div data-testid={`market-card-title-${market.id}`} className="mt-1 line-clamp-2 text-sm font-semibold">
+            {market.title}
+          </div>
+        </div>
+        <div className="rounded-full bg-muted px-2 py-1 text-xs text-muted-foreground">
+          {market.yes_price != null ? `YES ${Math.round(market.yes_price * 100)}%` : "—"}
+        </div>
+      </div>
+
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Badge data-testid={`market-card-status-${market.id}`} variant="secondary" className="rounded-full">
+          {market.status}
+        </Badge>
+        <Badge data-testid={`market-card-updated-${market.id}`} variant="outline" className="rounded-full">
+          {t.fetchedAt}: {new Date(market.fetched_at).toLocaleString()}
+        </Badge>
+      </div>
+    </NavLink>
+  );
+}
+
+function SmallPostCard({ href, title, subtitle, testidPrefix }) {
+  return (
+    <NavLink
+      data-testid={`${testidPrefix}-link`}
+      to={href}
+      className="block rounded-2xl border bg-card/70 p-4 shadow-sm transition-colors hover:bg-card"
+    >
+      <div data-testid={`${testidPrefix}-title`} className="text-sm font-semibold">
+        {title}
+      </div>
+      <div data-testid={`${testidPrefix}-subtitle`} className="mt-1 line-clamp-2 text-sm text-muted-foreground">
+        {subtitle}
+      </div>
+    </NavLink>
+  );
+}
+
+function MarketsPage({ langState }) {
+  const { t } = langState;
+  const [provider, setProvider] = useState("all");
+  const [q, setQ] = useState("");
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  const load = async () => {
+    setLoading(true);
+    try {
+      const params = new URLSearchParams();
+      params.set("limit", "60");
+      params.set("offset", "0");
+      if (provider !== "all") params.set("provider", provider);
+      if (q.trim()) params.set("q", q.trim());
+      const res = await axios.get(`${API}/markets?${params.toString()}`);
+      setItems(res.data || []);
+    } catch (e) {
+      toast({ title: "API error", description: String(e?.message || e) });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <div data-testid="markets-page" className="space-y-5">
+      <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+        <div>
+          <h1 data-testid="markets-title" className="text-3xl font-semibold tracking-tight">
+            {t.markets}
+          </h1>
+          <p data-testid="markets-subtitle" className="mt-1 text-sm text-muted-foreground">
+            {t.provider} • {t.search}
+          </p>
+        </div>
+
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="flex items-center gap-2">
+            <Button
+              data-testid="provider-all-button"
+              variant={provider === "all" ? "default" : "secondary"}
+              className="h-9 rounded-full"
+              onClick={() => setProvider("all")}
+            >
+              {t.all}
+            </Button>
+            <Button
+              data-testid="provider-polymarket-button"
+              variant={provider === "polymarket" ? "default" : "secondary"}
+              className="h-9 rounded-full"
+              onClick={() => setProvider("polymarket")}
+            >
+              {t.polymarket}
+            </Button>
+            <Button
+              data-testid="provider-kalshi-button"
+              variant={provider === "kalshi" ? "default" : "secondary"}
+              className="h-9 rounded-full"
+              onClick={() => setProvider("kalshi")}
+            >
+              {t.kalshi}
+            </Button>
+            <Button
+              data-testid="provider-opinion-button"
+              variant={provider === "opinion" ? "default" : "secondary"}
+              className="h-9 rounded-full"
+              onClick={() => setProvider("opinion")}
+            >
+              {t.opinion}
+            </Button>
+          </div>
+
+          <div className="flex gap-2">
+            <Input
+              data-testid="markets-search-input"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder={t.search}
+              className="h-9 w-full rounded-full sm:w-64"
+            />
+            <Button data-testid="markets-search-button" className="h-9 rounded-full" onClick={load}>
+              {t.search}
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      {loading ? (
+        <div data-testid="markets-loading" className="text-sm text-muted-foreground">
+          Loading…
+        </div>
+      ) : (
+        <div data-testid="markets-grid" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {items.map((m) => (
+            <MarketCard key={m.id} market={m} langState={langState} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function MarketDetailPage({ langState, auth }) {
+  const { t } = langState;
+  const { id } = useParams();
+  const [market, setMarket] = useState(null);
+  const [comments, setComments] = useState([]);
+  const [commentText, setCommentText] = useState("");
+
+  const load = async () => {
+    try {
+      const [m, c] = await Promise.all([
+        axios.get(`${API}/markets/${id}`),
+        axios.get(`${API}/comments?entity_type=market&entity_id=${encodeURIComponent(id)}`),
+      ]);
+      setMarket(m.data);
+      setComments(c.data || []);
+    } catch (e) {
+      toast({ title: "API error", description: String(e?.message || e) });
+    }
+  };
+
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
+  const submitComment = async () => {
+    if (!auth.token) {
+      toast({ title: t.needLoginToComment });
+      return;
+    }
+    try {
+      await auth.authAxios.post(`${API}/comments`, { entity_type: "market", entity_id: id, text: commentText });
+      setCommentText("");
+      await load();
+    } catch (e) {
+      toast({ title: "Error", description: String(e?.response?.data?.detail || e?.message || e) });
+    }
+  };
+
+  if (!market) {
+    return (
+      <div data-testid="market-detail-loading" className="text-sm text-muted-foreground">
+        Loading…
+      </div>
+    );
+  }
+
+  return (
+    <div data-testid="market-detail-page" className="space-y-6">
+      <Card className="rounded-2xl bg-card/70">
+        <CardHeader>
+          <CardTitle data-testid="market-detail-title">{market.title}</CardTitle>
+          <CardDescription data-testid="market-detail-provider">
+            {market.provider}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex flex-wrap gap-2">
+            <Badge data-testid="market-detail-status" variant="secondary" className="rounded-full">
+              {market.status}
+            </Badge>
+            {market.yes_price != null ? (
+              <Badge data-testid="market-detail-yes" variant="outline" className="rounded-full">
+                YES {Math.round(market.yes_price * 100)}%
+              </Badge>
+            ) : null}
+            {market.no_price != null ? (
+              <Badge data-testid="market-detail-no" variant="outline" className="rounded-full">
+                NO {Math.round(market.no_price * 100)}%
+              </Badge>
+            ) : null}
+          </div>
+
+          <Button data-testid="market-open-on-provider-button" asChild className="h-10 rounded-full">
+            <a href={market.url} target="_blank" rel="noreferrer">
+              {t.openOnSite}
+            </a>
+          </Button>
+        </CardContent>
+      </Card>
+
+      <CommentsBlock
+        langState={langState}
+        auth={auth}
+        comments={comments}
+        commentText={commentText}
+        setCommentText={setCommentText}
+        onSubmit={submitComment}
+        entityTestIdPrefix="market"
+      />
+    </div>
+  );
+}
+
+function NewsListPage({ langState }) {
+  const { t, lang } = langState;
+  const [items, setItems] = useState([]);
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const res = await axios.get(`${API}/news?limit=60&offset=0`);
+        setItems(res.data || []);
+      } catch (e) {
+        toast({ title: "API error", description: String(e?.message || e) });
+      }
+    };
+    load();
+  }, []);
+
+  return (
+    <div data-testid="news-page" className="space-y-5">
+      <h1 data-testid="news-title" className="text-3xl font-semibold tracking-tight">
+        {t.news}
+      </h1>
+      <div data-testid="news-grid" className="grid gap-3 sm:grid-cols-2">
+        {items.map((n) => (
+          <SmallPostCard
+            key={n.id}
+            href={`/news/${n.id}`}
+            title={lang === "ru" ? n.title_ru : n.title_en}
+            subtitle={lang === "ru" ? n.summary_ru : n.summary_en}
+            testidPrefix={`news-${n.id}`}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function NewsDetailPage({ langState, auth }) {
+  const { id } = useParams();
+  const { lang, t } = langState;
+  const [item, setItem] = useState(null);
+  const [comments, setComments] = useState([]);
+  const [commentText, setCommentText] = useState("");
+
+  const load = async () => {
+    try {
+      const [n, c] = await Promise.all([
+        axios.get(`${API}/news/${id}`),
+        axios.get(`${API}/comments?entity_type=news&entity_id=${encodeURIComponent(id)}`),
+      ]);
+      setItem(n.data);
+      setComments(c.data || []);
+    } catch (e) {
+      toast({ title: "API error", description: String(e?.message || e) });
+    }
+  };
+
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
+  const submitComment = async () => {
+    if (!auth.token) {
+      toast({ title: t.needLoginToComment });
+      return;
+    }
+    try {
+      await auth.authAxios.post(`${API}/comments`, { entity_type: "news", entity_id: id, text: commentText });
+      setCommentText("");
+      await load();
+    } catch (e) {
+      toast({ title: "Error", description: String(e?.response?.data?.detail || e?.message || e) });
+    }
+  };
+
+  if (!item) {
+    return (
+      <div data-testid="news-detail-loading" className="text-sm text-muted-foreground">
+        Loading…
+      </div>
+    );
+  }
+
+  return (
+    <div data-testid="news-detail-page" className="space-y-6">
+      <Card className="rounded-2xl bg-card/70">
+        <CardHeader>
+          <CardTitle data-testid="news-detail-title">{lang === "ru" ? item.title_ru : item.title_en}</CardTitle>
+          <CardDescription data-testid="news-detail-meta">
+            {new Date(item.published_at).toLocaleString()} {item.source_url ? `• ${item.source_url}` : ""}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div data-testid="news-detail-body" className="prose prose-zinc max-w-none dark:prose-invert">
+            <ReactMarkdown remarkPlugins={[remarkGfm]}>{lang === "ru" ? item.body_ru : item.body_en}</ReactMarkdown>
+          </div>
+        </CardContent>
+      </Card>
+
+      <CommentsBlock
+        langState={langState}
+        auth={auth}
+        comments={comments}
+        commentText={commentText}
+        setCommentText={setCommentText}
+        onSubmit={submitComment}
+        entityTestIdPrefix="news"
+      />
+    </div>
+  );
+}
+
+function AnalyticsListPage({ langState }) {
+  const { t, lang } = langState;
+  const [items, setItems] = useState([]);
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const res = await axios.get(`${API}/articles?limit=60&offset=0`);
+        setItems(res.data || []);
+      } catch (e) {
+        toast({ title: "API error", description: String(e?.message || e) });
+      }
+    };
+    load();
+  }, []);
+
+  return (
+    <div data-testid="analytics-page" className="space-y-5">
+      <h1 data-testid="analytics-title" className="text-3xl font-semibold tracking-tight">
+        {t.analytics}
+      </h1>
+      <div data-testid="analytics-grid" className="grid gap-3 sm:grid-cols-2">
+        {items.map((a) => (
+          <SmallPostCard
+            key={a.id}
+            href={`/analytics/${a.id}`}
+            title={lang === "ru" ? a.title_ru : a.title_en}
+            subtitle={lang === "ru" ? a.excerpt_ru : a.excerpt_en}
+            testidPrefix={`analytics-${a.id}`}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function AnalyticsDetailPage({ langState, auth }) {
+  const { id } = useParams();
+  const { lang, t } = langState;
+  const [item, setItem] = useState(null);
+  const [comments, setComments] = useState([]);
+  const [commentText, setCommentText] = useState("");
+
+  const load = async () => {
+    try {
+      const [a, c] = await Promise.all([
+        axios.get(`${API}/articles/${id}`),
+        axios.get(`${API}/comments?entity_type=article&entity_id=${encodeURIComponent(id)}`),
+      ]);
+      setItem(a.data);
+      setComments(c.data || []);
+    } catch (e) {
+      toast({ title: "API error", description: String(e?.message || e) });
+    }
+  };
+
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
+  const submitComment = async () => {
+    if (!auth.token) {
+      toast({ title: t.needLoginToComment });
+      return;
+    }
+    try {
+      await auth.authAxios.post(`${API}/comments`, { entity_type: "article", entity_id: id, text: commentText });
+      setCommentText("");
+      await load();
+    } catch (e) {
+      toast({ title: "Error", description: String(e?.response?.data?.detail || e?.message || e) });
+    }
+  };
+
+  if (!item) {
+    return (
+      <div data-testid="analytics-detail-loading" className="text-sm text-muted-foreground">
+        Loading…
+      </div>
+    );
+  }
+
+  return (
+    <div data-testid="analytics-detail-page" className="space-y-6">
+      <Card className="rounded-2xl bg-card/70">
+        <CardHeader>
+          <CardTitle data-testid="analytics-detail-title">{lang === "ru" ? item.title_ru : item.title_en}</CardTitle>
+          <CardDescription data-testid="analytics-detail-meta">{new Date(item.published_at).toLocaleString()}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div data-testid="analytics-detail-body" className="prose prose-zinc max-w-none dark:prose-invert">
+            <ReactMarkdown remarkPlugins={[remarkGfm]}>{lang === "ru" ? item.body_ru : item.body_en}</ReactMarkdown>
+          </div>
+        </CardContent>
+      </Card>
+
+      <CommentsBlock
+        langState={langState}
+        auth={auth}
+        comments={comments}
+        commentText={commentText}
+        setCommentText={setCommentText}
+        onSubmit={submitComment}
+        entityTestIdPrefix="article"
+      />
+    </div>
+  );
+}
+
+function CommentsBlock({ langState, auth, comments, commentText, setCommentText, onSubmit, entityTestIdPrefix }) {
+  const { t } = langState;
+  return (
+    <Card className="rounded-2xl bg-card/70">
+      <CardHeader>
+        <CardTitle data-testid={`${entityTestIdPrefix}-comments-title`}>{t.comments}</CardTitle>
+        <CardDescription data-testid={`${entityTestIdPrefix}-comments-subtitle`}>
+          {auth.token ? t.writeComment : t.needLoginToComment}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div data-testid={`${entityTestIdPrefix}-comments-list`} className="space-y-3">
+          {comments.length === 0 ? (
+            <div data-testid={`${entityTestIdPrefix}-comments-empty`} className="text-sm text-muted-foreground">
+              —
+            </div>
+          ) : (
+            comments.map((c) => (
+              <div
+                key={c.id}
+                data-testid={`${entityTestIdPrefix}-comment-${c.id}`}
+                className="rounded-xl border bg-background/60 px-3 py-3"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div data-testid={`${entityTestIdPrefix}-comment-author-${c.id}`} className="text-sm font-semibold">
+                    {c.user_display_name}
+                  </div>
+                  <div data-testid={`${entityTestIdPrefix}-comment-time-${c.id}`} className="text-xs text-muted-foreground">
+                    {new Date(c.created_at).toLocaleString()}
+                  </div>
+                </div>
+                <div data-testid={`${entityTestIdPrefix}-comment-text-${c.id}`} className="mt-2 text-sm">
+                  {c.text}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        <div className="space-y-2">
+          <Textarea
+            data-testid={`${entityTestIdPrefix}-comment-input`}
+            value={commentText}
+            onChange={(e) => setCommentText(e.target.value)}
+            placeholder={t.commentPlaceholder}
+            className="min-h-24 rounded-2xl"
+          />
+          <div className="flex justify-end">
+            <Button data-testid={`${entityTestIdPrefix}-comment-submit-button`} className="h-10 rounded-full" onClick={onSubmit}>
+              {t.send}
+            </Button>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function LoginPage({ langState, auth }) {
+  const { t } = langState;
+  const nav = useNavigate();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+
+  const submit = async () => {
+    try {
+      await auth.login(email, password);
+      toast({ title: "OK" });
+      nav("/");
+    } catch (e) {
+      toast({ title: "Error", description: String(e?.response?.data?.detail || e?.message || e) });
+    }
+  };
+
+  return (
+    <div data-testid="login-page" className="mx-auto max-w-md space-y-4">
+      <h1 data-testid="login-title" className="text-3xl font-semibold tracking-tight">
+        {t.login}
+      </h1>
+      <Card className="rounded-2xl bg-card/70">
+        <CardContent className="space-y-3 pt-6">
+          <div className="space-y-1">
+            <div data-testid="login-email-label" className="text-sm text-muted-foreground">
+              {t.email}
+            </div>
+            <Input data-testid="login-email-input" value={email} onChange={(e) => setEmail(e.target.value)} className="h-10 rounded-full" />
+          </div>
+          <div className="space-y-1">
+            <div data-testid="login-password-label" className="text-sm text-muted-foreground">
+              {t.password}
+            </div>
+            <Input
+              data-testid="login-password-input"
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="h-10 rounded-full"
+            />
+          </div>
+          <Button data-testid="login-submit-button" className="h-10 w-full rounded-full" onClick={submit}>
+            {t.signIn}
+          </Button>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function RegisterPage({ langState, auth }) {
+  const { t } = langState;
+  const nav = useNavigate();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [displayName, setDisplayName] = useState("");
+
+  const submit = async () => {
+    try {
+      await auth.register(email, password, displayName);
+      toast({ title: "OK" });
+      nav("/");
+    } catch (e) {
+      toast({ title: "Error", description: String(e?.response?.data?.detail || e?.message || e) });
+    }
+  };
+
+  return (
+    <div data-testid="register-page" className="mx-auto max-w-md space-y-4">
+      <h1 data-testid="register-title" className="text-3xl font-semibold tracking-tight">
+        {t.register}
+      </h1>
+      <Card className="rounded-2xl bg-card/70">
+        <CardContent className="space-y-3 pt-6">
+          <div className="space-y-1">
+            <div data-testid="register-display-name-label" className="text-sm text-muted-foreground">
+              {t.displayName}
+            </div>
+            <Input
+              data-testid="register-display-name-input"
+              value={displayName}
+              onChange={(e) => setDisplayName(e.target.value)}
+              className="h-10 rounded-full"
+            />
+          </div>
+          <div className="space-y-1">
+            <div data-testid="register-email-label" className="text-sm text-muted-foreground">
+              {t.email}
+            </div>
+            <Input data-testid="register-email-input" value={email} onChange={(e) => setEmail(e.target.value)} className="h-10 rounded-full" />
+          </div>
+          <div className="space-y-1">
+            <div data-testid="register-password-label" className="text-sm text-muted-foreground">
+              {t.password}
+            </div>
+            <Input
+              data-testid="register-password-input"
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="h-10 rounded-full"
+            />
+          </div>
+          <Button data-testid="register-submit-button" className="h-10 w-full rounded-full" onClick={submit}>
+            {t.createAccount}
+          </Button>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function AdminPage({ langState, auth }) {
+  const { t } = langState;
+  const [mode, setMode] = useState("news");
+  const [list, setList] = useState([]);
+  const [selectedId, setSelectedId] = useState("");
+  const [form, setForm] = useState({
+    title_ru: "",
+    title_en: "",
+    summary_ru: "",
+    summary_en: "",
+    body_ru: "",
+    body_en: "",
+    source_url: "",
+    excerpt_ru: "",
+    excerpt_en: "",
+    tags: "",
+  });
+  const [refreshing, setRefreshing] = useState(false);
+
+  const loadList = async () => {
+    try {
+      const res = await axios.get(`${API}/${mode === "news" ? "news" : "articles"}?limit=100&offset=0`);
+      setList(res.data || []);
+    } catch (e) {
+      toast({ title: "API error", description: String(e?.message || e) });
+    }
+  };
+
+  useEffect(() => {
+    loadList();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode]);
+
+  const selectItem = (item) => {
+    setSelectedId(item.id);
+    setForm({
+      title_ru: item.title_ru || "",
+      title_en: item.title_en || "",
+      summary_ru: item.summary_ru || "",
+      summary_en: item.summary_en || "",
+      body_ru: item.body_ru || "",
+      body_en: item.body_en || "",
+      source_url: item.source_url || "",
+      excerpt_ru: item.excerpt_ru || "",
+      excerpt_en: item.excerpt_en || "",
+      tags: (item.tags || []).join(", "),
+    });
+  };
+
+  const clear = () => {
+    setSelectedId("");
+    setForm({
+      title_ru: "",
+      title_en: "",
+      summary_ru: "",
+      summary_en: "",
+      body_ru: "",
+      body_en: "",
+      source_url: "",
+      excerpt_ru: "",
+      excerpt_en: "",
+      tags: "",
+    });
+  };
+
+  const save = async () => {
+    try {
+      const tags = form.tags
+        .split(",")
+        .map((x) => x.trim())
+        .filter(Boolean);
+
+      if (mode === "news") {
+        const payload = {
+          title_ru: form.title_ru,
+          title_en: form.title_en,
+          summary_ru: form.summary_ru,
+          summary_en: form.summary_en,
+          body_ru: form.body_ru,
+          body_en: form.body_en,
+          source_url: form.source_url,
+          tags,
+        };
+        if (selectedId) {
+          await auth.authAxios.put(`${API}/news/${selectedId}`, payload);
+        } else {
+          await auth.authAxios.post(`${API}/news`, payload);
+        }
+      } else {
+        const payload = {
+          title_ru: form.title_ru,
+          title_en: form.title_en,
+          excerpt_ru: form.excerpt_ru,
+          excerpt_en: form.excerpt_en,
+          body_ru: form.body_ru,
+          body_en: form.body_en,
+          tags,
+        };
+        if (selectedId) {
+          await auth.authAxios.put(`${API}/articles/${selectedId}`, payload);
+        } else {
+          await auth.authAxios.post(`${API}/articles`, payload);
+        }
+      }
+
+      toast({ title: "Saved" });
+      clear();
+      await loadList();
+    } catch (e) {
+      toast({ title: "Error", description: String(e?.response?.data?.detail || e?.message || e) });
+    }
+  };
+
+  const del = async () => {
+    if (!selectedId) return;
+    try {
+      if (mode === "news") await auth.authAxios.delete(`${API}/news/${selectedId}`);
+      else await auth.authAxios.delete(`${API}/articles/${selectedId}`);
+      toast({ title: "Deleted" });
+      clear();
+      await loadList();
+    } catch (e) {
+      toast({ title: "Error", description: String(e?.response?.data?.detail || e?.message || e) });
+    }
+  };
+
+  const refreshMarkets = async () => {
+    setRefreshing(true);
+    try {
+      await auth.authAxios.post(`${API}/markets/refresh`, { provider: null });
+      toast({ title: "Markets refreshed" });
+    } catch (e) {
+      toast({ title: "Error", description: String(e?.response?.data?.detail || e?.message || e) });
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  return (
+    <div data-testid="admin-page" className="space-y-5">
+      <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+        <div>
+          <h1 data-testid="admin-title" className="text-3xl font-semibold tracking-tight">
+            {t.admin}
+          </h1>
+          <p data-testid="admin-subtitle" className="mt-1 text-sm text-muted-foreground">
+            {auth.me?.display_name} • {auth.me?.email}
+          </p>
+        </div>
+        <Button
+          data-testid="admin-refresh-markets-button"
+          className="h-10 rounded-full"
+          onClick={refreshMarkets}
+          disabled={refreshing}
+        >
+          {t.refreshMarkets}
+        </Button>
+      </div>
+
+      <Tabs value={mode} onValueChange={setMode} className="w-full">
+        <TabsList data-testid="admin-tabs-list" className="grid w-full grid-cols-2 rounded-full">
+          <TabsTrigger data-testid="admin-tab-news" value="news" className="rounded-full">
+            {t.news}
+          </TabsTrigger>
+          <TabsTrigger data-testid="admin-tab-articles" value="articles" className="rounded-full">
+            {t.analytics}
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="news" className="mt-4">
+          <AdminEditor
+            mode="news"
+            langState={langState}
+            list={list}
+            selectedId={selectedId}
+            form={form}
+            setForm={setForm}
+            onSelect={selectItem}
+            onClear={clear}
+            onSave={save}
+            onDelete={del}
+          />
+        </TabsContent>
+        <TabsContent value="articles" className="mt-4">
+          <AdminEditor
+            mode="articles"
+            langState={langState}
+            list={list}
+            selectedId={selectedId}
+            form={form}
+            setForm={setForm}
+            onSelect={selectItem}
+            onClear={clear}
+            onSave={save}
+            onDelete={del}
+          />
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
+function AdminEditor({ mode, langState, list, selectedId, form, setForm, onSelect, onClear, onSave, onDelete }) {
+  const { t } = langState;
+  const isNews = mode === "news";
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-12">
+      <div className="lg:col-span-5">
+        <Card className="rounded-2xl bg-card/70">
+          <CardHeader>
+            <CardTitle data-testid="admin-list-title">{isNews ? t.news : t.analytics}</CardTitle>
+            <CardDescription data-testid="admin-list-subtitle">
+              {selectedId ? (isNews ? "Editing" : "Editing") : "Create new"}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            <div data-testid="admin-list" className="max-h-[520px] space-y-2 overflow-auto pr-1">
+              {list.map((item) => (
+                <button
+                  key={item.id}
+                  data-testid={`admin-list-item-${item.id}`}
+                  onClick={() => onSelect(item)}
+                  className={`w-full rounded-xl border px-3 py-3 text-left transition-colors hover:bg-muted ${
+                    selectedId === item.id ? "bg-muted" : "bg-background/60"
+                  }`}
+                >
+                  <div className="text-sm font-semibold">{item.title_ru}</div>
+                  <div className="mt-1 line-clamp-2 text-xs text-muted-foreground">{isNews ? item.summary_ru : item.excerpt_ru}</div>
+                </button>
+              ))}
+            </div>
+            <div className="flex gap-2 pt-2">
+              <Button data-testid="admin-clear-button" variant="secondary" className="h-10 flex-1 rounded-full" onClick={onClear}>
+                {isNews ? "New" : "New"}
+              </Button>
+              <Button data-testid="admin-delete-button" variant="destructive" className="h-10 flex-1 rounded-full" onClick={onDelete}>
+                {t.deletePost}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="lg:col-span-7">
+        <Card className="rounded-2xl bg-card/70">
+          <CardHeader>
+            <CardTitle data-testid="admin-editor-title">{selectedId ? (isNews ? "Edit news" : "Edit article") : isNews ? "Create news" : "Create article"}</CardTitle>
+            <CardDescription data-testid="admin-editor-subtitle">RU/EN fields</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <Input
+              data-testid="admin-title-ru-input"
+              value={form.title_ru}
+              onChange={(e) => setForm((s) => ({ ...s, title_ru: e.target.value }))}
+              placeholder={t.titleRu}
+              className="h-10 rounded-full"
+            />
+            <Input
+              data-testid="admin-title-en-input"
+              value={form.title_en}
+              onChange={(e) => setForm((s) => ({ ...s, title_en: e.target.value }))}
+              placeholder={t.titleEn}
+              className="h-10 rounded-full"
+            />
+
+            {isNews ? (
+              <>
+                <Input
+                  data-testid="admin-summary-ru-input"
+                  value={form.summary_ru}
+                  onChange={(e) => setForm((s) => ({ ...s, summary_ru: e.target.value }))}
+                  placeholder={t.summaryRu}
+                  className="h-10 rounded-full"
+                />
+                <Input
+                  data-testid="admin-summary-en-input"
+                  value={form.summary_en}
+                  onChange={(e) => setForm((s) => ({ ...s, summary_en: e.target.value }))}
+                  placeholder={t.summaryEn}
+                  className="h-10 rounded-full"
+                />
+                <Input
+                  data-testid="admin-source-url-input"
+                  value={form.source_url}
+                  onChange={(e) => setForm((s) => ({ ...s, source_url: e.target.value }))}
+                  placeholder={t.sourceUrl}
+                  className="h-10 rounded-full"
+                />
+              </>
+            ) : (
+              <>
+                <Input
+                  data-testid="admin-excerpt-ru-input"
+                  value={form.excerpt_ru}
+                  onChange={(e) => setForm((s) => ({ ...s, excerpt_ru: e.target.value }))}
+                  placeholder={t.excerptRu}
+                  className="h-10 rounded-full"
+                />
+                <Input
+                  data-testid="admin-excerpt-en-input"
+                  value={form.excerpt_en}
+                  onChange={(e) => setForm((s) => ({ ...s, excerpt_en: e.target.value }))}
+                  placeholder={t.excerptEn}
+                  className="h-10 rounded-full"
+                />
+              </>
+            )}
+
+            <Textarea
+              data-testid="admin-body-ru-input"
+              value={form.body_ru}
+              onChange={(e) => setForm((s) => ({ ...s, body_ru: e.target.value }))}
+              placeholder={t.bodyRu}
+              className="min-h-36 rounded-2xl"
+            />
+            <Textarea
+              data-testid="admin-body-en-input"
+              value={form.body_en}
+              onChange={(e) => setForm((s) => ({ ...s, body_en: e.target.value }))}
+              placeholder={t.bodyEn}
+              className="min-h-36 rounded-2xl"
+            />
+
+            <Input
+              data-testid="admin-tags-input"
+              value={form.tags}
+              onChange={(e) => setForm((s) => ({ ...s, tags: e.target.value }))}
+              placeholder={t.tags}
+              className="h-10 rounded-full"
+            />
+
+            <div className="flex gap-2">
+              <Button data-testid="admin-save-button" className="h-10 flex-1 rounded-full" onClick={onSave}>
+                {selectedId ? t.editPost : t.createPost}
+              </Button>
+              <Button data-testid="admin-preview-button" variant="secondary" className="h-10 flex-1 rounded-full" onClick={() => {}}>
+                Preview
+              </Button>
+            </div>
+
+            <div className="rounded-2xl border bg-background/60 p-4">
+              <div data-testid="admin-preview-title" className="text-sm font-semibold">
+                Preview
+              </div>
+              <div data-testid="admin-preview-body" className="prose prose-zinc mt-2 max-w-none dark:prose-invert">
+                <ReactMarkdown remarkPlugins={[remarkGfm]}>{form.body_ru || ""}</ReactMarkdown>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+function NotFound() {
+  return (
+    <div data-testid="not-found" className="text-sm text-muted-foreground">
+      Not found
+    </div>
+  );
+}
+
+function RequireAdmin({ auth, children }) {
+  if (!auth.me) {
+    return (
+      <div data-testid="require-admin-not-logged" className="text-sm text-muted-foreground">
+        Please login.
+      </div>
+    );
+  }
+  if (!auth.me.is_admin) {
+    return (
+      <div data-testid="require-admin-not-admin" className="text-sm text-muted-foreground">
+        Admin only.
+      </div>
+    );
+  }
+  return children;
+}
 
 function App() {
+  const langState = useLang();
+  const auth = useAuth();
+
   return (
-    <div className="App">
-      <BrowserRouter>
+    <BrowserRouter>
+      <Shell langState={langState} auth={auth}>
         <Routes>
-          <Route path="/" element={<Home />}>
-            <Route index element={<Home />} />
-          </Route>
+          <Route path="/" element={<HomePage langState={langState} />} />
+          <Route path="/markets" element={<MarketsPage langState={langState} />} />
+          <Route path="/markets/:id" element={<MarketDetailPage langState={langState} auth={auth} />} />
+          <Route path="/news" element={<NewsListPage langState={langState} />} />
+          <Route path="/news/:id" element={<NewsDetailPage langState={langState} auth={auth} />} />
+          <Route path="/analytics" element={<AnalyticsListPage langState={langState} />} />
+          <Route path="/analytics/:id" element={<AnalyticsDetailPage langState={langState} auth={auth} />} />
+          <Route path="/login" element={<LoginPage langState={langState} auth={auth} />} />
+          <Route path="/register" element={<RegisterPage langState={langState} auth={auth} />} />
+          <Route
+            path="/admin"
+            element={
+              <RequireAdmin auth={auth}>
+                <AdminPage langState={langState} auth={auth} />
+              </RequireAdmin>
+            }
+          />
+          <Route path="*" element={<NotFound />} />
         </Routes>
-      </BrowserRouter>
-    </div>
+      </Shell>
+    </BrowserRouter>
   );
 }
 

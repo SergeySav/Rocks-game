@@ -1,34 +1,18 @@
-.App-logo {
-    height: 40vmin;
-    pointer-events: none;
+/* Keep CRA default file but avoid centered layout */
+
+/* Helper: nicer markdown typography */
+.prose :where(code):not(:where([class~="not-prose"] *)) {
+  background: hsl(var(--muted));
+  padding: 0.15rem 0.35rem;
+  border-radius: 0.5rem;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-    .App-logo {
-        animation: App-logo-spin infinite 20s linear;
-    }
+.prose :where(a):not(:where([class~="not-prose"] *)) {
+  color: hsl(var(--foreground));
+  text-decoration: underline;
+  text-decoration-color: hsl(var(--border));
 }
 
-.App-header {
-    background-color: #0f0f10;
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    font-size: calc(10px + 2vmin);
-    color: white;
-}
-
-.App-link {
-    color: #61dafb;
-}
-
-@keyframes App-logo-spin {
-    from {
-        transform: rotate(0deg);
-    }
-    to {
-        transform: rotate(360deg);
-    }
+.prose :where(a):not(:where([class~="not-prose"] *)):hover {
+  text-decoration-color: hsl(var(--foreground));
 }
