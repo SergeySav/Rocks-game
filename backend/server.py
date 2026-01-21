@@ -1735,6 +1735,8 @@ def _get_localized_title(market: Dict[str, Any], lang: str) -> str:
         return market["title_es"]
     if lang == "zh" and market.get("title_zh"):
         return market["title_zh"]
+    if lang == "hi" and market.get("title_hi"):
+        return market["title_hi"]
     return market.get("title_en") or market.get("title") or "(untitled)"
 
 
