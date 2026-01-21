@@ -994,28 +994,28 @@ function MarketsPage({ langState }) {
             if (futuurList[i]) interleavedOthers.push(futuurList[i]);
           }
 
-          // When a specific provider tab is chosen, show only that provider.
-          const baseColumns =
-            provider === "polymarket"
-              ? [{ key: "polymarket", title: t.polymarket, items: polymarketItems, testid: "markets-column-polymarket" }]
-              : provider === "kalshi"
-                ? [{ key: "kalshi", title: t.kalshi, items: kalshiItems, testid: "markets-column-kalshi" }]
-                : provider === "opinion"
-                  ? [{ key: "opinion", title: t.opinion, items: lists.opinion || [], testid: "markets-column-others" }]
-                  : provider === "manifold"
-                    ? [{ key: "manifold", title: "Manifold", items: lists.manifold || [], testid: "markets-column-others" }]
-                    : provider === "futuur"
-                      ? [{ key: "futuur", title: "Futuur", items: lists.futuur || [], testid: "markets-column-others" }]
-                      : [
-                          { key: "polymarket", title: t.polymarket, items: polymarketItems, testid: "markets-column-polymarket" },
-                          { key: "kalshi", title: t.kalshi, items: kalshiItems, testid: "markets-column-kalshi" },
-                          { key: "others", title: "Others", items: interleavedOthers, testid: "markets-column-others" },
-                        ];
+          // When "All" is selected, show flat grid without column headers
+          // When a specific provider is selected, show flat grid without column headers
+          if (provider !== "all") {
+            // Single provider selected - show flat grid without column header
+            const items = lists[provider] || [];
+            return (
+              <div data-testid="markets-grid" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                {items.length === 0 ? (
+                  <div data-testid="markets-empty" className="col-span-4 rounded-2xl border bg-card/70 p-6 text-sm text-muted-foreground">
+                    {langState.lang === "ru"
+                      ? "Нет рынков для этого провайдера."
+                      : "No markets for this provider."}
+                  </div>
+                ) : (
+                  items.map((m) => <MarketCard key={m.id} market={m} langState={langState} />)
+                )}
+              </div>
+            );
+          }
 
-          // No blank columns
-          const columns = baseColumns.filter((c) => (c.items || []).length > 0);
-
-          const spanClass = columns.length <= 1 ? "lg:col-span-12" : columns.length === 2 ? "lg:col-span-6" : "lg:col-span-4";
+          // "All" selected - combine all markets into a flat grid
+          const allMarkets = [...polymarketItems, ...kalshiItems, ...interleavedOthers];
 
           return (
             <div data-testid="markets-columns" className="grid gap-4 lg:grid-cols-12">
