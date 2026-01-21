@@ -979,17 +979,6 @@ function MarketsPage({ langState }) {
         </div>
       ) : (
         (() => {
-          const othersTitle =
-            langState.lang === "ru"
-              ? "Остальные"
-              : langState.lang === "fr"
-                ? "Autres"
-                : langState.lang === "es"
-                  ? "Otros"
-                  : langState.lang === "zh"
-                    ? "其他"
-                    : "Others";
-
           const polymarketItems = lists.polymarket || [];
           const kalshiItems = lists.kalshi || [];
           
