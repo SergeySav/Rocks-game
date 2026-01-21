@@ -435,9 +435,19 @@ def fetch_polymarket_markets(limit: int = 75, offset: int = 0) -> List[Dict[str,
 
         yes_price = None
         no_price = None
-        if isinstance(m.get("outcomePrices"), list) and len(m.get("outcomePrices")) >= 2:
-            yes_price = _to_float(m.get("outcomePrices")[0])
-            no_price = _to_float(m.get("outcomePrices")[1])
+        
+        # outcomePrices can be a JSON string or a list
+        outcome_prices = m.get("outcomePrices")
+        if isinstance(outcome_prices, str):
+            try:
+                import json
+                outcome_prices = json.loads(outcome_prices)
+            except Exception:
+                outcome_prices = None
+        
+        if isinstance(outcome_prices, list) and len(outcome_prices) >= 2:
+            yes_price = _to_float(outcome_prices[0])
+            no_price = _to_float(outcome_prices[1])
 
         # Include active markets (with or without price)
         if not m.get("active"):
