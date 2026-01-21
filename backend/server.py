@@ -814,6 +814,11 @@ def _is_missing_translation(lang: str, val: str, en: str) -> bool:
     if lang == "zh" and not _looks_cjk(v):
         return True
 
+    # For FR/ES a simple heuristic: if fully ASCII and identical-ish to EN, it's likely not translated.
+    if lang in ("fr", "es"):
+        if e and v.lower() == e.lower():
+            return True
+
     return False
 
 
