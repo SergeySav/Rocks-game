@@ -918,7 +918,18 @@ function MarketsPage({ langState }) {
 
           const polymarketItems = lists.polymarket || [];
           const kalshiItems = lists.kalshi || [];
-          const othersItems = [...(lists.opinion || []), ...(lists.manifold || []), ...(lists.futuur || [])];
+          
+          // Interleave markets from Opinion, Manifold, Futuur for variety
+          const opinionList = [...(lists.opinion || [])];
+          const manifoldList = [...(lists.manifold || [])];
+          const futuurList = [...(lists.futuur || [])];
+          const interleavedOthers = [];
+          const maxLen = Math.max(opinionList.length, manifoldList.length, futuurList.length);
+          for (let i = 0; i < maxLen; i++) {
+            if (opinionList[i]) interleavedOthers.push(opinionList[i]);
+            if (manifoldList[i]) interleavedOthers.push(manifoldList[i]);
+            if (futuurList[i]) interleavedOthers.push(futuurList[i]);
+          }
 
           // When a specific provider tab is chosen, show only that provider.
           const baseColumns =
