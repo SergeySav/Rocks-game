@@ -1548,17 +1548,26 @@ async def list_markets(
     q: Optional[str] = None,
     limit: int = 50,
     offset: int = 0,
+    lang: str = "en",
 ):
-    query: Dict[str, Any] = {}
+    # Filter: only active/open markets with price
+    query: Dict[str, Any] = {
+        "status": {"$in": ["active", "open", "Activated"]},
+        "yes_price": {"$ne": None},
+    }
     if provider:
         query["provider"] = provider
     if q:
-        query["title"] = {"$regex": re.escape(q), "$options": "i"}
+        query["$or"] = [
+            {"title": {"$regex": re.escape(q), "$options": "i"}},
+            {"title_en": {"$regex": re.escape(q), "$options": "i"}},
+            {"title_ru": {"$regex": re.escape(q), "$options": "i"}},
+        ]
 
-    # Sort by fetched_at desc, then provider to keep a stable grouping when timestamps tie
+    # Sort by liquidity and volume descending (trending/popular first)
     cursor = (
         db.markets.find(query, {"_id": 0})
-        .sort([("fetched_at", -1), ("provider", 1)])
+        .sort([("liquidity", -1), ("volume_24h", -1), ("fetched_at", -1)])
         .skip(offset)
         .limit(min(limit, 100))
     )
@@ -1572,7 +1581,12 @@ async def list_markets(
         MarketOut(
             id=it["id"],
             provider=it["provider"],
-            title=it.get("title") or "(untitled)",
+            title=_get_localized_title(it, lang),
+            title_en=it.get("title_en") or it.get("title"),
+            title_ru=it.get("title_ru"),
+            title_fr=it.get("title_fr"),
+            title_es=it.get("title_es"),
+            title_zh=it.get("title_zh"),
             url=it.get("url") or "",
             slug=it.get("slug"),
             external_id=it.get("external_id"),
@@ -1586,6 +1600,19 @@ async def list_markets(
         )
         for it in items
     ]
+
+
+def _get_localized_title(market: Dict[str, Any], lang: str) -> str:
+    """Get market title in requested language, fallback to English."""
+    if lang == "ru" and market.get("title_ru"):
+        return market["title_ru"]
+    if lang == "fr" and market.get("title_fr"):
+        return market["title_fr"]
+    if lang == "es" and market.get("title_es"):
+        return market["title_es"]
+    if lang == "zh" and market.get("title_zh"):
+        return market["title_zh"]
+    return market.get("title_en") or market.get("title") or "(untitled)"
 
 
 @api_router.get("/markets/{market_id}")
