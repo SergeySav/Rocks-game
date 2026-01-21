@@ -1700,7 +1700,7 @@ function AdminPage({ langState, auth }) {
             {auth.me?.display_name} • {auth.me?.email}
           </p>
         </div>
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center flex-wrap">
           <Button
             data-testid="admin-refresh-markets-button"
             className="h-10 rounded-full"
@@ -1710,13 +1710,21 @@ function AdminPage({ langState, auth }) {
             {t.refreshMarkets}
           </Button>
           <Button
+            data-testid="admin-translate-markets-button"
+            variant="secondary"
+            className="h-10 rounded-full"
+            onClick={translateMarkets}
+          >
+            {langState.lang === "ru" ? "Перевести рынки" : "Translate markets"}
+          </Button>
+          <Button
             data-testid="admin-import-news-button"
             variant="secondary"
             className="h-10 rounded-full"
             onClick={importNews}
             disabled={importingNews}
           >
-            {langState.lang === "ru" ? "Импорт новостей (топ‑10)" : "Import news (top 10)"}
+            {langState.lang === "ru" ? "Импорт новостей" : "Import news"}
           </Button>
           <Button
             data-testid="admin-generate-articles-button"
@@ -1725,7 +1733,7 @@ function AdminPage({ langState, auth }) {
             onClick={generateArticles}
             disabled={generatingArticles}
           >
-            {langState.lang === "ru" ? "Сгенерировать аналитику (4)" : "Generate analytics (4)"}
+            {langState.lang === "ru" ? "5 аналитических статей" : "5 analytics articles"}
           </Button>
         </div>
       </div>
