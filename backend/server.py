@@ -932,18 +932,27 @@ async def llm_build_news_bundle(items: List[Dict[str, str]]) -> List[Dict[str, A
     # Second pass: fix missing translations (RU/ZH often left in EN)
     to_fix: List[int] = []
     for i, it in enumerate(cleaned):
-        if _is_missing_translation("ru", it.get("title_ru", ""), it.get("title_en", "")):
+        en_title = it.get("title_en", "")
+        en_summary = it.get("summary_en", "")
+        en_body = it.get("body_en", "")
+
+        checks = [
+            ("ru", it.get("title_ru", ""), en_title),
+            ("fr", it.get("title_fr", ""), en_title),
+            ("es", it.get("title_es", ""), en_title),
+            ("zh", it.get("title_zh", ""), en_title),
+            ("ru", it.get("summary_ru", ""), en_summary),
+            ("fr", it.get("summary_fr", ""), en_summary),
+            ("es", it.get("summary_es", ""), en_summary),
+            ("zh", it.get("summary_zh", ""), en_summary),
+            ("ru", it.get("body_ru", ""), en_body),
+            ("fr", it.get("body_fr", ""), en_body),
+            ("es", it.get("body_es", ""), en_body),
+            ("zh", it.get("body_zh", ""), en_body),
+        ]
+
+        if any(_is_missing_translation(lang, val, en) for (lang, val, en) in checks):
             to_fix.append(i)
-            continue
-        if _is_missing_translation("ru", it.get("summary_ru", ""), it.get("summary_en", "")):
-            to_fix.append(i)
-            continue
-        if _is_missing_translation("zh", it.get("title_zh", ""), it.get("title_en", "")):
-            to_fix.append(i)
-            continue
-        if _is_missing_translation("zh", it.get("summary_zh", ""), it.get("summary_en", "")):
-            to_fix.append(i)
-            continue
 
     if to_fix:
         subset = [
