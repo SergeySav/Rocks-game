@@ -575,6 +575,37 @@ async def compute_provider_status() -> ProvidersStatus:
     polymarket = "ok"
     kalshi = "ok"
 
+    try:
+        r = _requests_get("https://gamma-api.polymarket.com/markets?limit=1&offset=0", timeout=10)
+        if r.status_code != 200:
+            polymarket = f"error ({r.status_code})"
+    except Exception as e:
+        polymarket = f"error ({type(e).__name__})"
+
+    try:
+        r = _requests_get("https://api.elections.kalshi.com/trade-api/v2/events?limit=1", timeout=10)
+        if r.status_code != 200:
+            kalshi = f"error ({r.status_code})"
+    except Exception as e:
+        kalshi = f"error ({type(e).__name__})"
+
+    opinion_key = await get_opinion_apikey()
+    if not opinion_key:
+        opinion = "needs_apikey"
+    else:
+        try:
+            r = _requests_get(
+                "https://openapi.opinion.trade/openapi/market?page=1&limit=1",
+                timeout=10,
+                headers={"apikey": opinion_key},
+            )
+            opinion = "ok" if r.status_code == 200 else f"error ({r.status_code})"
+        except Exception as e:
+            opinion = f"error ({type(e).__name__})"
+
+    # For MVP we keep the schema stable; manifold is public, futuur needs token.
+    # Expose this info via string in opinion field? No: keep existing API.
+    return ProvidersStatus(polymarket=polymarket, kalshi=kalshi, opinion=opinion)
 
 
 def fetch_manifold_markets(limit: int = 50) -> List[Dict[str, Any]]:
