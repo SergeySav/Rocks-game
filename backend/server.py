@@ -222,6 +222,7 @@ class MarketOut(BaseModel):
     title_fr: Optional[str] = None
     title_es: Optional[str] = None
     title_zh: Optional[str] = None
+    title_hi: Optional[str] = None
     url: str
     slug: Optional[str] = None
     external_id: Optional[str] = None
