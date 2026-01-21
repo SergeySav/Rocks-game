@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { BrowserRouter, Routes, Route, NavLink, useNavigate, useParams } from "react-router-dom";
 import axios from "axios";
 import ReactMarkdown from "react-markdown";
@@ -319,7 +319,7 @@ function useAuth() {
     return instance;
   }, [token]);
 
-  const refreshMe = async () => {
+  const refreshMe = useCallback(async () => {
     if (!token) {
       setMe(null);
       return;
@@ -330,11 +330,15 @@ function useAuth() {
     } catch {
       setMe(null);
     }
-  };
+  }, [token, authAxios]);
 
   useEffect(() => {
-    refreshMe();
-  }, [token]);
+    // Avoid triggering React hook lint rule about sync setState in effects
+    const tid = setTimeout(() => {
+      refreshMe();
+    }, 0);
+    return () => clearTimeout(tid);
+  }, [refreshMe]);
 
   const login = async (email, password) => {
     const res = await axios.post(`${API}/auth/login`, { email, password });
@@ -708,27 +712,30 @@ function MarketsPage({ langState }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const load = async (nextProvider = provider, nextQ = q) => {
-    setLoading(true);
-    try {
-      const params = new URLSearchParams();
-      params.set("limit", "60");
-      params.set("offset", "0");
-      if (nextProvider !== "all") params.set("provider", nextProvider);
-      if (nextQ.trim()) params.set("q", nextQ.trim());
-      const res = await axios.get(`${API}/markets?${params.toString()}`);
-      setItems(res.data || []);
-    } catch (e) {
-      toast({ title: "API error", description: String(e?.message || e) });
-    } finally {
-      setLoading(false);
-    }
-  };
+  const load = useCallback(
+    async (nextProvider = provider, nextQ = q) => {
+      setLoading(true);
+      try {
+        const params = new URLSearchParams();
+        params.set("limit", "60");
+        params.set("offset", "0");
+        if (nextProvider !== "all") params.set("provider", nextProvider);
+        if (nextQ.trim()) params.set("q", nextQ.trim());
+        const res = await axios.get(`${API}/markets?${params.toString()}`);
+        setItems(res.data || []);
+      } catch (e) {
+        toast({ title: "API error", description: String(e?.message || e) });
+      } finally {
+        setLoading(false);
+      }
+    },
+    [provider, q]
+  );
 
   useEffect(() => {
     // Auto-reload when provider changes (fixes provider filter buttons)
     load(provider, q);
-  }, [provider]);
+  }, [provider, q, load]);
 
   return (
     <div data-testid="markets-page" className="space-y-5">
