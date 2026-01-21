@@ -28,13 +28,21 @@ Create a website for an information and analytical system based on prediction ma
 - Default language set to English
 - Removed placeholder content
 
-### Phase 3: Latest Improvements (Jan 21, 2026) ✅
-- **Homepage Featured Markets**: Mixed markets from all 5 providers with round-robin interleaving
-- **Provider Status Dashboard**: Shows market count for each provider (e.g., "115 markets ok")
+### Phase 3: Data Quality & Filtering (Jan 21, 2026) ✅
+- **Active Markets Only**: Filter to show only active/open markets with prices (yes_price != null)
+- **Market Title Translation**: Automatic translation of market titles to RU/FR/ES/ZH upon import
+- **Sorting by Liquidity**: Markets sorted by liquidity and volume (trending first)
+- **Homepage Featured Markets**: Mixed markets from all 5 providers, sorted by liquidity
+- **Provider Status Dashboard**: Shows market count for each provider
 - **Market Filter Buttons**: Added Manifold and Futuur buttons on Markets page
 - **Others Column Interleaving**: Markets alternate between Opinion.trade, Manifold, Futuur
 - **Language Label Removed**: Clean dropdown without "Language" text label
-- **Provider Labels Fixed**: MarketCard correctly shows provider name for all 5 sources
+- **8 Real Analytical Articles**: Generated using real market data
+
+### Translation Status
+- 130+ markets translated to RU/FR/ES/ZH
+- Background process running to translate remaining markets
+- Market titles displayed in user's selected language
 
 ## Technical Stack
 - **Frontend**: React, Tailwind CSS, Shadcn/UI, axios
@@ -43,20 +51,25 @@ Create a website for an information and analytical system based on prediction ma
 - **AI/LLM**: emergentintegrations library with Emergent LLM Key (OpenAI GPT-4o)
 
 ## Key API Endpoints
-- `GET /api/home/featured-markets` - Mixed markets from all providers
+- `GET /api/home/featured-markets?lang=XX` - Mixed markets from all providers (localized)
+- `GET /api/markets?provider=X&lang=XX` - Markets filtered by provider (localized)
 - `GET /api/providers/status` - Provider status with market counts
-- `GET /api/markets?provider=X` - Markets filtered by provider
-- `POST /api/markets/refresh` - Admin refresh markets
+- `POST /api/markets/refresh` - Admin refresh markets (with translation)
+- `POST /api/admin/markets/translate` - Translate existing markets
+- `POST /api/admin/articles/generate-real` - Generate 5 analytical articles
 - `POST /api/admin/news/import` - Import news from GDELT
-- `POST /api/admin/articles/generate` - Generate AI analytics
 
 ## Database Collections
-- `markets`: provider, title, url, external_id, yes_price, no_price, status, fetched_at
+- `markets`: provider, title, title_en/ru/fr/es/zh, url, external_id, yes_price, no_price, liquidity, volume_24h, status, fetched_at
 - `news`: multi-lang title/summary/body, source_url, tags, published_at
 - `articles`: multi-lang title/excerpt/body, tags, published_at
 - `comments`: entity_type, entity_id, user_id, text, created_at
 - `users`: email, password_hash, display_name, is_admin
 - `settings`: key-value store for API keys
+
+## Admin Credentials
+- Email: admin@example.com
+- Password: admin123
 
 ## Backlog / Future Tasks
 
@@ -74,7 +87,4 @@ Break down monolithic files:
 - User favorites/watchlist
 - Social sharing
 - Push notifications for market movements
-
-## Test Credentials
-- Email: admin@example.com
-- Password: password
+- Historical price charts
