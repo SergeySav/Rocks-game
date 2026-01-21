@@ -547,7 +547,7 @@ function HomePage({ langState }) {
         const [m, n, a, p] = await Promise.all([
           axios.get(`${API}/home/featured-markets?limit=8&lang=${lang}`),
           axios.get(`${API}/news?limit=4&offset=0`),
-          axios.get(`${API}/articles?limit=4&offset=0`),
+          axios.get(`${API}/articles?limit=6&offset=0`),
           axios.get(`${API}/providers/status`),
         ]);
         setMarkets(m.data || []);
@@ -561,127 +561,135 @@ function HomePage({ langState }) {
     load();
   }, [lang]);
 
-  return (
-    <div data-testid="home-page" className="space-y-8">
-      <section className="grid gap-4 md:grid-cols-12">
-        <div className="md:col-span-7">
-          <div className="rounded-2xl border bg-card/70 p-6 shadow-sm">
-            <h1 data-testid="home-title" className="text-4xl sm:text-5xl lg:text-6xl font-semibold tracking-tight">
-              {t.tagline}
-            </h1>
-            <p data-testid="home-subtitle" className="mt-4 text-base md:text-lg text-muted-foreground">
-              {lang === "ru"
-                ? "Рынки, новости и статьи — в одном месте. Мы собираем данные из популярных площадок и даём удобный обзор."
-                : lang === "fr"
-                  ? "Marchés, actualités et analyses au même endroit. Nous regroupons les données des principales plateformes."
-                  : lang === "es"
-                    ? "Mercados, noticias y análisis en un solo lugar. Agregamos datos de las principales plataformas."
-                    : lang === "zh"
-                      ? "市场、新闻与分析一站式呈现。我们聚合主流平台的数据，便于浏览。"
-                      : "Markets, news and articles in one place. We aggregate data from major venues and make it easy to browse."}
-            </p>
-            <div className="mt-6 flex flex-wrap gap-2">
-              <Badge data-testid="hero-badge-1" variant="secondary" className="rounded-full">
-                {lang === "ru" ? "Публичные данные" : lang === "fr" ? "Données publiques" : lang === "es" ? "Datos públicos" : lang === "zh" ? "公开数据" : "Public data"}
-              </Badge>
-              <Badge data-testid="hero-badge-2" variant="secondary" className="rounded-full">
-                {lang === "ru" ? "Кэш в базе" : lang === "fr" ? "Cache en base" : lang === "es" ? "Caché en BD" : lang === "zh" ? "数据库缓存" : "DB cache"}
-              </Badge>
-              <Badge data-testid="hero-badge-3" variant="secondary" className="rounded-full">
-                {lang === "ru" ? "Комментарии" : lang === "fr" ? "Commentaires" : lang === "es" ? "Comentarios" : lang === "zh" ? "评论" : "Comments"}
-              </Badge>
-            </div>
-          </div>
-        </div>
+  const heroSubtitle = {
+    ru: "Агрегатор рынков предсказаний. Аналитика, рынки и новости — из Polymarket, Kalshi, Opinion.trade, Manifold и Futuur.",
+    fr: "Agrégateur de marchés de prédiction. Analyses, marchés et actualités — Polymarket, Kalshi, Opinion.trade, Manifold et Futuur.",
+    es: "Agregador de mercados de predicción. Análisis, mercados y noticias — Polymarket, Kalshi, Opinion.trade, Manifold y Futuur.",
+    zh: "预测市场聚合器。分析、市场和新闻 — 来自 Polymarket、Kalshi、Opinion.trade、Manifold 和 Futuur。",
+    hi: "भविष्यवाणी बाजार एग्रीगेटर। विश्लेषण, बाजार और समाचार — Polymarket, Kalshi, Opinion.trade, Manifold और Futuur से।",
+    en: "Prediction markets aggregator. Analytics, markets and news — from Polymarket, Kalshi, Opinion.trade, Manifold & Futuur."
+  };
 
-        <div className="md:col-span-5">
-          <Card className="rounded-2xl bg-card/70">
-            <CardHeader>
-              <CardTitle data-testid="providers-status-title">{t.providersStatus}</CardTitle>
-              <CardDescription data-testid="providers-status-subtitle">
-                {lang === "ru" ? "Что доступно прямо сейчас" : lang === "fr" ? "Disponibilité actuelle" : lang === "es" ? "Disponibilidad actual" : lang === "zh" ? "当前可用情况" : "What's available right now"}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              {providers ? (
-                <>
-                  <div data-testid="providers-status-list" className="space-y-2 text-sm">
-                    <StatusRow name={t.polymarket} value={providers.polymarket} testid="provider-status-polymarket" />
-                    <StatusRow name={t.kalshi} value={providers.kalshi} testid="provider-status-kalshi" />
-                    <StatusRow name={t.opinion} value={providers.opinion} testid="provider-status-opinion" />
-                    <StatusRow name="Manifold" value={providers.manifold} testid="provider-status-manifold" />
-                    <StatusRow name="Futuur" value={providers.futuur} testid="provider-status-futuur" />
-                  </div>
-                  {(providers.opinion?.status === "needs_token" || providers.futuur?.status === "needs_token") ? (
-                    <div data-testid="providers-needs-key-hint" className="mt-3 text-sm text-muted-foreground">
-                      {t.needsKeyHint}
-                    </div>
-                  ) : null}
-                </>
-              ) : (
-                <div data-testid="providers-status-loading" className="text-sm text-muted-foreground">
-                  Loading…
-                </div>
-              )}
-            </CardContent>
-          </Card>
+  return (
+    <div data-testid="home-page" className="space-y-10">
+      {/* Hero Section - Name & Purpose */}
+      <section className="text-center py-8">
+        <h1 data-testid="home-title" className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight">
+          {t.brand}
+        </h1>
+        <p data-testid="home-subtitle" className="mt-4 text-lg md:text-xl text-muted-foreground max-w-3xl mx-auto">
+          {heroSubtitle[lang] || heroSubtitle.en}
+        </p>
+      </section>
+
+      {/* Analytics - Central Block */}
+      <section>
+        <div className="flex items-end justify-between mb-4">
+          <h2 data-testid="home-latest-analytics-title" className="text-2xl font-semibold">
+            {t.latestAnalytics}
+          </h2>
+          <NavLink data-testid="home-analytics-more-link" to="/analytics" className="text-sm text-muted-foreground hover:text-foreground">
+            {lang === "ru" ? "Вся аналитика →" : lang === "fr" ? "Toutes les analyses →" : lang === "es" ? "Todos los análisis →" : lang === "zh" ? "全部分析 →" : lang === "hi" ? "सभी विश्लेषण →" : "All analytics →"}
+          </NavLink>
+        </div>
+        <div data-testid="home-analytics-grid" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {articles.slice(0, 6).map((a) => (
+            <Card key={a.id} className="rounded-2xl bg-card/70 hover:shadow-md transition-shadow">
+              <NavLink to={`/analytics/${a.id}`} className="block p-4">
+                <h3 data-testid={`home-article-${a.id}-title`} className="font-medium text-base line-clamp-2 mb-2">
+                  {localizedField(lang, a.title_ru, a.title_en, a.title_fr, a.title_es, a.title_zh, a.title_hi)}
+                </h3>
+                <p data-testid={`home-article-${a.id}-excerpt`} className="text-sm text-muted-foreground line-clamp-2">
+                  {localizedField(lang, a.excerpt_ru, a.excerpt_en, a.excerpt_fr, a.excerpt_es, a.excerpt_zh, a.excerpt_hi)}
+                </p>
+              </NavLink>
+            </Card>
+          ))}
         </div>
       </section>
 
-      <section className="grid gap-4 md:grid-cols-12">
-        <div className="md:col-span-7 space-y-4">
-          <div className="flex items-end justify-between">
-            <h2 data-testid="home-trending-markets-title" className="text-xl font-semibold">
-              {t.trendingMarkets}
-            </h2>
-            <NavLink data-testid="home-markets-more-link" to="/markets" className="text-sm text-muted-foreground hover:text-foreground">
-              {lang === "ru" ? "Все рынки →" : lang === "fr" ? "Tous les marchés →" : lang === "es" ? "Todos los mercados →" : lang === "zh" ? "全部市场 →" : "All markets →"}
-            </NavLink>
-          </div>
-
-          <div data-testid="home-markets-grid" className="grid gap-3 sm:grid-cols-2">
-            {markets.map((m) => (
-              <MarketCard key={m.id} market={m} langState={langState} />
-            ))}
-          </div>
+      {/* Trending Markets */}
+      <section>
+        <div className="flex items-end justify-between mb-4">
+          <h2 data-testid="home-trending-markets-title" className="text-2xl font-semibold">
+            {t.trendingMarkets}
+          </h2>
+          <NavLink data-testid="home-markets-more-link" to="/markets" className="text-sm text-muted-foreground hover:text-foreground">
+            {lang === "ru" ? "Все рынки →" : lang === "fr" ? "Tous les marchés →" : lang === "es" ? "Todos los mercados →" : lang === "zh" ? "全部市场 →" : lang === "hi" ? "सभी बाज़ार →" : "All markets →"}
+          </NavLink>
         </div>
+        <div data-testid="home-markets-grid" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {markets.map((m) => (
+            <MarketCard key={m.id} market={m} langState={langState} />
+          ))}
+        </div>
+      </section>
 
-        <div className="md:col-span-5 space-y-4">
-          <h2 data-testid="home-latest-news-title" className="text-xl font-semibold">
+      {/* Latest News */}
+      <section>
+        <div className="flex items-end justify-between mb-4">
+          <h2 data-testid="home-latest-news-title" className="text-2xl font-semibold">
             {t.latestNews}
           </h2>
-          <div className="space-y-3">
-            {news.map((n) => (
-              <SmallPostCard
-                key={n.id}
-                href={`/news/${n.id}`}
-                title={localizedField(lang, n.title_ru, n.title_en, n.title_fr, n.title_es, n.title_zh)}
-                subtitle={localizedField(lang, n.summary_ru, n.summary_en, n.summary_fr, n.summary_es, n.summary_zh)}
-                testidPrefix={`home-news-${n.id}`}
-                meta={n.source_url}
-              />
-            ))}
-          </div>
+          <NavLink data-testid="home-news-more-link" to="/news" className="text-sm text-muted-foreground hover:text-foreground">
+            {lang === "ru" ? "Все новости →" : lang === "fr" ? "Toutes les actualités →" : lang === "es" ? "Todas las noticias →" : lang === "zh" ? "全部新闻 →" : lang === "hi" ? "सभी समाचार →" : "All news →"}
+          </NavLink>
+        </div>
+        <div data-testid="home-news-grid" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {news.map((n) => (
+            <Card key={n.id} className="rounded-2xl bg-card/70 hover:shadow-md transition-shadow">
+              <NavLink to={`/news/${n.id}`} className="block p-4">
+                <h3 data-testid={`home-news-${n.id}-title`} className="font-medium text-base line-clamp-2 mb-2">
+                  {localizedField(lang, n.title_ru, n.title_en, n.title_fr, n.title_es, n.title_zh, n.title_hi)}
+                </h3>
+                <p data-testid={`home-news-${n.id}-summary`} className="text-sm text-muted-foreground line-clamp-2">
+                  {localizedField(lang, n.summary_ru, n.summary_en, n.summary_fr, n.summary_es, n.summary_zh, n.summary_hi)}
+                </p>
+              </NavLink>
+            </Card>
+          ))}
+        </div>
+      </section>
 
-          <Separator />
-
-          <h2 data-testid="home-latest-analytics-title" className="text-xl font-semibold">
-            {t.latestAnalytics}
-          </h2>
-          <div className="space-y-3">
-            {articles.map((a) => (
-              <SmallPostCard
-                key={a.id}
-                href={`/analytics/${a.id}`}
-                title={localizedField(lang, a.title_ru, a.title_en, a.title_fr, a.title_es, a.title_zh)}
-                subtitle={localizedField(lang, a.excerpt_ru, a.excerpt_en, a.excerpt_fr, a.excerpt_es, a.excerpt_zh)}
-                testidPrefix={`home-article-${a.id}`}
-              />
-            ))}
-          </div>
+      {/* Providers Status Dashboard - At the end */}
+      <section>
+        <h2 data-testid="providers-status-title" className="text-2xl font-semibold mb-4">
+          {t.providersStatus}
+        </h2>
+        <div data-testid="providers-status-grid" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          {providers ? (
+            <>
+              <StatusCard name={t.polymarket} value={providers.polymarket} testid="provider-status-polymarket" />
+              <StatusCard name={t.kalshi} value={providers.kalshi} testid="provider-status-kalshi" />
+              <StatusCard name={t.opinion} value={providers.opinion} testid="provider-status-opinion" />
+              <StatusCard name="Manifold" value={providers.manifold} testid="provider-status-manifold" />
+              <StatusCard name="Futuur" value={providers.futuur} testid="provider-status-futuur" />
+            </>
+          ) : (
+            <div data-testid="providers-status-loading" className="text-sm text-muted-foreground col-span-5">
+              Loading…
+            </div>
+          )}
         </div>
       </section>
     </div>
+  );
+}
+
+function StatusCard({ name, value, testid }) {
+  const status = typeof value === "object" ? value.status : value;
+  const count = typeof value === "object" ? value.count : null;
+  
+  return (
+    <Card data-testid={testid} className="rounded-xl bg-card/70 p-4">
+      <div className="text-sm font-medium">{name}</div>
+      <div className="flex items-center justify-between mt-2">
+        <span className="text-2xl font-bold">{count ?? 0}</span>
+        <span className={`text-xs px-2 py-1 rounded-full ${status === "ok" ? "bg-green-100 text-green-700" : status === "needs_token" ? "bg-yellow-100 text-yellow-700" : "bg-gray-100 text-gray-600"}`}>
+          {status}
+        </span>
+      </div>
+    </Card>
   );
 }
 
