@@ -452,7 +452,7 @@ function Shell({ children, langState, auth }) {
       <footer className="border-t bg-background/40">
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 text-xs text-muted-foreground md:flex-row md:items-center md:justify-between">
           <div data-testid="footer-left">© {new Date().getFullYear()} Forecast Insight</div>
-          <div data-testid="footer-right">Polymarket • Kalshi • Opinion.trade</div>
+          <div data-testid="footer-right">Polymarket • Kalshi • Opinion.trade • Manifold • Futuur</div>
         </div>
       </footer>
 
