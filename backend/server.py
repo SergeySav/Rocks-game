@@ -541,6 +541,11 @@ def fetch_opinion_markets(limit: int = 20, page: int = 1, apikey: str = "") -> L
         # Only include active markets
         if status.lower() not in ["activated", "active", "open"]:
             continue
+        
+        # Opinion API doesn't return prices in list endpoint
+        # Use 0.5 as default for active markets
+        yes_price = _to_float(m.get("yesPrice")) if m.get("yesPrice") else 0.5
+        no_price = _to_float(m.get("noPrice")) if m.get("noPrice") else 0.5
 
         out.append(
             {
@@ -550,8 +555,8 @@ def fetch_opinion_markets(limit: int = 20, page: int = 1, apikey: str = "") -> L
                 "slug": str(market_id),
                 "url": market_url,
                 "category": None,
-                "yes_price": _to_float(m.get("yesPrice")) if m.get("yesPrice") else None,
-                "no_price": _to_float(m.get("noPrice")) if m.get("noPrice") else None,
+                "yes_price": yes_price,
+                "no_price": no_price,
                 "volume_24h": _to_float(m.get("volume24h")),
                 "liquidity": _to_float(m.get("liquidity")),
                 "status": safe_text(status, 40) or "unknown",
