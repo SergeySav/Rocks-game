@@ -608,6 +608,7 @@ function HomePage({ langState }) {
                 title={localizedField(lang, n.title_ru, n.title_en, n.title_fr, n.title_es, n.title_zh)}
                 subtitle={localizedField(lang, n.summary_ru, n.summary_en, n.summary_fr, n.summary_es, n.summary_zh)}
                 testidPrefix={`home-news-${n.id}`}
+                meta={n.source_url}
               />
             ))}
           </div>
@@ -680,19 +681,31 @@ function MarketCard({ market, langState }) {
   );
 }
 
-function SmallPostCard({ href, title, subtitle, testidPrefix }) {
+function SmallPostCard({ href, title, subtitle, meta, testidPrefix }) {
   return (
     <NavLink
       data-testid={`${testidPrefix}-link`}
       to={href}
       className="block rounded-2xl border bg-card/70 p-4 shadow-sm transition-colors hover:bg-card"
     >
-      <div data-testid={`${testidPrefix}-title`} className="text-sm font-semibold">
-        {title}
+      <div className="flex items-start justify-between gap-3">
+        <div data-testid={`${testidPrefix}-title`} className="text-sm font-semibold">
+          {title}
+        </div>
+        {meta ? (
+          <Badge data-testid={`${testidPrefix}-meta`} variant="secondary" className="rounded-full whitespace-nowrap">
+            source
+          </Badge>
+        ) : null}
       </div>
       <div data-testid={`${testidPrefix}-subtitle`} className="mt-1 line-clamp-2 text-sm text-muted-foreground">
         {subtitle}
       </div>
+      {meta ? (
+        <div data-testid={`${testidPrefix}-source`} className="mt-2 line-clamp-1 text-xs text-muted-foreground">
+          {meta}
+        </div>
+      ) : null}
     </NavLink>
   );
 }
