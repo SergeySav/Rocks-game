@@ -573,6 +573,106 @@ async def compute_provider_status() -> ProvidersStatus:
     polymarket = "ok"
     kalshi = "ok"
 
+
+
+def fetch_manifold_markets(limit: int = 50) -> List[Dict[str, Any]]:
+    url = f"https://api.manifold.markets/v0/markets?limit={min(limit, 100)}"
+    resp = _requests_get(url, timeout=25)
+    resp.raise_for_status()
+    data = resp.json()
+
+    out: List[Dict[str, Any]] = []
+    for m in data:
+        mid = m.get("id")
+        question = m.get("question") or m.get("text") or "(untitled)"
+        url_m = m.get("url") or (f"https://manifold.markets/{m.get('creatorUsername','')}/{m.get('slug','')}" if m.get("slug") else "https://manifold.markets")
+        prob = _to_float(m.get("probability"))
+        status = "closed" if m.get("isResolved") else ("active" if not m.get("closeTime") else "active")
+
+        out.append(
+            {
+                "provider": "manifold",
+                "external_id": str(mid) if mid is not None else "",
+                "title": safe_text(question, 260) or "(untitled)",
+                "slug": safe_text(m.get("slug"), 120),
+                "url": url_m,
+                "category": safe_text(m.get("groupSlugs", [None])[0] if isinstance(m.get("groupSlugs"), list) and m.get("groupSlugs") else None, 80),
+                "yes_price": prob,
+                "no_price": (1 - prob) if prob is not None else None,
+                "volume_24h": None,
+                "liquidity": None,
+                "status": status,
+                "raw": m,
+            }
+        )
+
+    return [x for x in out if x.get("external_id")]
+
+
+async def get_futuur_token() -> Optional[str]:
+    v = await get_setting("provider_futuur_token")
+    if not v:
+        return None
+    v = v.strip()
+    return v if v else None
+
+
+def fetch_futuur_markets(limit: int = 50, offset: int = 0, token: str = "") -> List[Dict[str, Any]]:
+    # Futuur API requires trailing slash and auth header
+    url = f"https://api.futuur.com/api/v1/markets/?limit={min(limit, 100)}&offset={max(offset, 0)}"
+    resp = _requests_get(
+        url,
+        timeout=25,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/json",
+            "User-Agent": "Mozilla/5.0",
+        },
+    )
+    resp.raise_for_status()
+    data = resp.json()
+    results = data.get("results") or []
+
+    out: List[Dict[str, Any]] = []
+    for m in results:
+        mid = m.get("id")
+        title = m.get("title") or "(untitled)"
+        slug = m.get("slug")
+        url_guess = f"https://futuur.com/markets/{slug}" if slug else "https://futuur.com"
+        status = m.get("status_display") or m.get("status") or "unknown"
+
+        # Try to infer a yes price for binary markets if present
+        yes_price = None
+        no_price = None
+        if m.get("is_binary") is True and isinstance(m.get("outcomes"), list) and m.get("outcomes"):
+            # pick first outcome price if present
+            p = m["outcomes"][0].get("price") if isinstance(m["outcomes"][0], dict) else None
+            if isinstance(p, dict):
+                # use canonical currency if present
+                cur = m.get("canonical_currency") or "USDC"
+                yes_price = _to_float(p.get(cur) or p.get("USDC"))
+                if yes_price is not None:
+                    no_price = 1 - yes_price
+
+        out.append(
+            {
+                "provider": "futuur",
+                "external_id": str(mid) if mid is not None else "",
+                "title": safe_text(title, 260) or "(untitled)",
+                "slug": safe_text(slug, 120),
+                "url": url_guess,
+                "category": safe_text((m.get("category") or {}).get("title") if isinstance(m.get("category"), dict) else None, 80),
+                "yes_price": yes_price,
+                "no_price": no_price,
+                "volume_24h": None,
+                "liquidity": _to_float(m.get("volume_real_money")),
+                "status": safe_text(status, 40) or "unknown",
+                "raw": m,
+            }
+        )
+
+    return [x for x in out if x.get("external_id")]
+
     try:
         r = _requests_get("https://gamma-api.polymarket.com/markets?limit=1&offset=0", timeout=10)
         if r.status_code != 200:
