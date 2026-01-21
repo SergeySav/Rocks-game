@@ -404,39 +404,22 @@ function Shell({ children, langState, auth }) {
           </nav>
 
           <div className="flex items-center gap-2">
-            <div className="hidden items-center gap-2 md:flex">
-              <div data-testid="lang-label" className="text-xs text-muted-foreground">
+            <div className="flex items-center gap-2">
+              <div data-testid="lang-label" className="hidden text-xs text-muted-foreground md:block">
                 {t.language}
               </div>
-              <div className="flex items-center gap-1 rounded-full border bg-background/60 p-1">
-                {LANG_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.code}
-                    data-testid={`lang-option-${opt.code}`}
-                    onClick={() => setLang(opt.code)}
-                    className={`rounded-full px-3 py-1 text-xs transition-colors ${
-                      lang === opt.code ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="md:hidden">
-              <Button
-                data-testid="lang-toggle-button"
-                variant="secondary"
-                className="h-9 rounded-full"
-                onClick={() => {
-                  const idx = LANG_OPTIONS.findIndex((x) => x.code === lang);
-                  const next = LANG_OPTIONS[(idx + 1) % LANG_OPTIONS.length];
-                  setLang(next.code);
-                }}
-              >
-                {lang.toUpperCase()}
-              </Button>
+              <Select value={lang} onValueChange={setLang}>
+                <SelectTrigger data-testid="language-select-trigger" className="h-9 w-[140px] rounded-full">
+                  <SelectValue data-testid="language-select-value" placeholder={t.language} />
+                </SelectTrigger>
+                <SelectContent>
+                  {LANG_OPTIONS.map((opt) => (
+                    <SelectItem key={opt.code} value={opt.code} data-testid={`language-select-item-${opt.code}`}>
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             {auth.me ? (
