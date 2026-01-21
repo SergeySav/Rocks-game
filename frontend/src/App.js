@@ -956,6 +956,7 @@ function NewsListPage({ langState }) {
             href={`/news/${n.id}`}
             title={localizedField(lang, n.title_ru, n.title_en, n.title_fr, n.title_es, n.title_zh)}
             subtitle={localizedField(lang, n.summary_ru, n.summary_en, n.summary_fr, n.summary_es, n.summary_zh)}
+            meta={n.source_url}
             testidPrefix={`news-${n.id}`}
           />
         ))}
