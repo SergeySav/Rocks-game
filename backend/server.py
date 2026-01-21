@@ -539,9 +539,13 @@ def fetch_opinion_markets(limit: int = 20, page: int = 1, apikey: str = "") -> L
     return out
 
 
-async def upsert_markets(markets: List[Dict[str, Any]]) -> int:
+async def upsert_markets(markets: List[Dict[str, Any]], translate: bool = False) -> int:
     updated = 0
     fetched = now_utc()
+    
+    # Collect titles for batch translation if needed
+    titles_to_translate: List[Dict[str, Any]] = []
+    
     for m in markets:
         provider = m.get("provider")
         external_id = m.get("external_id")
@@ -553,6 +557,11 @@ async def upsert_markets(markets: List[Dict[str, Any]]) -> int:
             "provider": provider,
             "external_id": external_id,
             "title": m.get("title"),
+            "title_en": m.get("title"),  # Original is English
+            "title_ru": None,
+            "title_fr": None,
+            "title_es": None,
+            "title_zh": None,
             "slug": m.get("slug"),
             "url": m.get("url"),
             "category": m.get("category"),
@@ -571,6 +580,11 @@ async def upsert_markets(markets: List[Dict[str, Any]]) -> int:
         if existing:
             doc["id"] = existing["id"]
             doc["created_at"] = existing.get("created_at", doc["created_at"])
+            # Preserve existing translations if present
+            doc["title_ru"] = existing.get("title_ru")
+            doc["title_fr"] = existing.get("title_fr")
+            doc["title_es"] = existing.get("title_es")
+            doc["title_zh"] = existing.get("title_zh")
             await db.markets.update_one(
                 {"provider": provider, "external_id": external_id},
                 {"$set": {**doc, "updated_at": to_iso(now_utc())}},
@@ -579,8 +593,102 @@ async def upsert_markets(markets: List[Dict[str, Any]]) -> int:
         else:
             await db.markets.insert_one(doc)
             updated += 1
+        
+        # Queue for translation if no translations exist
+        if translate and not existing:
+            titles_to_translate.append({"id": doc["id"], "title": doc["title"]})
+    
+    # Batch translate titles if needed
+    if translate and titles_to_translate:
+        try:
+            await translate_market_titles_batch(titles_to_translate)
+        except Exception as e:
+            logger.exception("Failed to translate market titles: %s", e)
 
     return updated
+
+
+async def translate_market_titles_batch(items: List[Dict[str, str]]) -> None:
+    """Translate market titles to RU/FR/ES/ZH in batch."""
+    if not items:
+        return
+    
+    api_key = os.environ.get("EMERGENT_LLM_KEY")
+    if not api_key:
+        logger.warning("EMERGENT_LLM_KEY not set, skipping translation")
+        return
+    
+    # Process in batches of 20
+    batch_size = 20
+    for i in range(0, len(items), batch_size):
+        batch = items[i:i + batch_size]
+        
+        system = (
+            "You are a translator for prediction market titles. "
+            "Translate English titles to Russian (Cyrillic), French, Spanish, and Simplified Chinese. "
+            "Keep translations concise and natural. Return STRICT JSON only."
+        )
+        
+        payload = {
+            "task": "Translate these prediction market titles to RU/FR/ES/ZH",
+            "titles": [{"id": it["id"], "en": it["title"]} for it in batch],
+            "output_schema": {
+                "translations": [
+                    {"id": "same as input", "ru": "Russian (Cyrillic)", "fr": "French", "es": "Spanish", "zh": "Simplified Chinese"}
+                ]
+            },
+            "constraints": [
+                "Return STRICT JSON only, no code fences",
+                "translations array must have same length as input",
+                "Keep each id exactly as provided",
+                "Use Cyrillic for Russian",
+                "Use Simplified Chinese characters for ZH"
+            ]
+        }
+        
+        try:
+            chat = (
+                LlmChat(api_key=api_key, session_id=f"market-translate-{uuid.uuid4()}", system_message=system)
+                .with_model("openai", "gpt-4o")
+                .with_params(
+                    response_format={"type": "json_object"},
+                    temperature=0.1,
+                    max_tokens=3000,
+                    max_budget=2,
+                )
+            )
+            
+            resp = await chat.send_message(UserMessage(text=str(payload)))
+            text = resp if isinstance(resp, str) else str(resp)
+            
+            import json
+            try:
+                data = json.loads(text)
+            except Exception:
+                m = re.search(r"\{.*\}", text, flags=re.S)
+                if not m:
+                    continue
+                data = json.loads(m.group(0))
+            
+            translations = data.get("translations", [])
+            for tr in translations:
+                if not isinstance(tr, dict):
+                    continue
+                market_id = tr.get("id")
+                if not market_id:
+                    continue
+                
+                await db.markets.update_one(
+                    {"id": market_id},
+                    {"$set": {
+                        "title_ru": safe_text(tr.get("ru"), 300),
+                        "title_fr": safe_text(tr.get("fr"), 300),
+                        "title_es": safe_text(tr.get("es"), 300),
+                        "title_zh": safe_text(tr.get("zh"), 300),
+                    }}
+                )
+        except Exception as e:
+            logger.exception("Batch translation failed: %s", e)
 
 
 async def compute_provider_status() -> ProvidersStatus:
