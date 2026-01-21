@@ -709,14 +709,14 @@ function MarketsPage({ langState }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const load = async () => {
+  const load = async (nextProvider = provider, nextQ = q) => {
     setLoading(true);
     try {
       const params = new URLSearchParams();
       params.set("limit", "60");
       params.set("offset", "0");
-      if (provider !== "all") params.set("provider", provider);
-      if (q.trim()) params.set("q", q.trim());
+      if (nextProvider !== "all") params.set("provider", nextProvider);
+      if (nextQ.trim()) params.set("q", nextQ.trim());
       const res = await axios.get(`${API}/markets?${params.toString()}`);
       setItems(res.data || []);
     } catch (e) {
@@ -727,9 +727,10 @@ function MarketsPage({ langState }) {
   };
 
   useEffect(() => {
-    load();
+    // Auto-reload when provider changes (fixes provider filter buttons)
+    load(provider, q);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [provider]);
 
   return (
     <div data-testid="markets-page" className="space-y-5">
@@ -749,7 +750,10 @@ function MarketsPage({ langState }) {
               data-testid="provider-all-button"
               variant={provider === "all" ? "default" : "secondary"}
               className="h-9 rounded-full"
-              onClick={() => setProvider("all")}
+              onClick={() => {
+                setProvider("all");
+                load("all", q);
+              }}
             >
               {t.all}
             </Button>
@@ -757,7 +761,10 @@ function MarketsPage({ langState }) {
               data-testid="provider-polymarket-button"
               variant={provider === "polymarket" ? "default" : "secondary"}
               className="h-9 rounded-full"
-              onClick={() => setProvider("polymarket")}
+              onClick={() => {
+                setProvider("polymarket");
+                load("polymarket", q);
+              }}
             >
               {t.polymarket}
             </Button>
@@ -765,7 +772,10 @@ function MarketsPage({ langState }) {
               data-testid="provider-kalshi-button"
               variant={provider === "kalshi" ? "default" : "secondary"}
               className="h-9 rounded-full"
-              onClick={() => setProvider("kalshi")}
+              onClick={() => {
+                setProvider("kalshi");
+                load("kalshi", q);
+              }}
             >
               {t.kalshi}
             </Button>
@@ -773,7 +783,10 @@ function MarketsPage({ langState }) {
               data-testid="provider-opinion-button"
               variant={provider === "opinion" ? "default" : "secondary"}
               className="h-9 rounded-full"
-              onClick={() => setProvider("opinion")}
+              onClick={() => {
+                setProvider("opinion");
+                load("opinion", q);
+              }}
             >
               {t.opinion}
             </Button>
@@ -787,7 +800,11 @@ function MarketsPage({ langState }) {
               placeholder={t.search}
               className="h-9 w-full rounded-full sm:w-64"
             />
-            <Button data-testid="markets-search-button" className="h-9 rounded-full" onClick={load}>
+            <Button
+              data-testid="markets-search-button"
+              className="h-9 rounded-full"
+              onClick={() => load(provider, q)}
+            >
               {t.search}
             </Button>
           </div>
