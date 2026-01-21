@@ -1031,7 +1031,7 @@ function MarketsPage({ langState }) {
 
           return (
             <div data-testid="markets-grid" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {allMarkets.length === 0 ? (
+              {interleavedAll.length === 0 ? (
                 <div data-testid="markets-empty" className="col-span-4 rounded-2xl border bg-card/70 p-6 text-sm text-muted-foreground">
                   {langState.lang === "ru"
                     ? "Нет рынков в кеше. Зайдите в Админ и нажмите «Обновить рынки»."
