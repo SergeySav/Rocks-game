@@ -1425,8 +1425,9 @@ function AdminPage({ langState, auth }) {
   const [refreshing, setRefreshing] = useState(false);
   const [importingNews, setImportingNews] = useState(false);
   const [generatingArticles, setGeneratingArticles] = useState(false);
-  const [providerKeys, setProviderKeys] = useState({ opinion_apikey_set: false });
+  const [providerKeys, setProviderKeys] = useState({ opinion_apikey_set: false, futuur_token_set: false });
   const [opinionKeyInput, setOpinionKeyInput] = useState("");
+  const [futuurTokenInput, setFutuurTokenInput] = useState("");
 
   const loadList = async () => {
     try {
