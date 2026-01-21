@@ -997,20 +997,7 @@ function MarketsPage({ langState }) {
           const manifoldItems = lists.manifold || [];
           const futuurItems = lists.futuur || [];
           
-          // Interleave markets from Opinion, Manifold, Futuur for variety
-          const opinionList = [...(lists.opinion || [])];
-          const manifoldList = [...(lists.manifold || [])];
-          const futuurList = [...(lists.futuur || [])];
-          const interleavedOthers = [];
-          const maxLen = Math.max(opinionList.length, manifoldList.length, futuurList.length);
-          for (let i = 0; i < maxLen; i++) {
-            if (opinionList[i]) interleavedOthers.push(opinionList[i]);
-            if (manifoldList[i]) interleavedOthers.push(manifoldList[i]);
-            if (futuurList[i]) interleavedOthers.push(futuurList[i]);
-          }
-
-          // When "All" is selected, show flat grid without column headers
-          // When a specific provider is selected, show flat grid without column headers
+          // When a specific provider is selected, show flat grid
           if (provider !== "all") {
             // Single provider selected - show flat grid without column header
             const items = lists[provider] || [];
