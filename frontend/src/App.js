@@ -306,11 +306,9 @@ const LANG_OPTIONS = [
 ];
 
 function useLang() {
-  const [lang, setLang] = useState(() => localStorage.getItem("fi_lang") || "en");
-  useEffect(() => {
-    localStorage.setItem("fi_lang", lang);
-  }, [lang]);
-  const t = translations[lang] || translations.ru;
+  // Always default to EN on each visit (user requirement)
+  const [lang, setLang] = useState("en");
+  const t = translations[lang] || translations.en;
   return { lang, setLang, t };
 }
 
