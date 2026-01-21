@@ -1276,6 +1276,67 @@ async def health() -> HealthResponse:
     return HealthResponse(ok=True, timestamp=now_utc())
 
 
+@api_router.get("/home/featured-markets")
+async def get_featured_markets(limit: int = 12):
+    """Return a mix of markets from all providers for the homepage."""
+    providers_list = ["polymarket", "kalshi", "opinion", "manifold", "futuur"]
+    per_provider = max(1, limit // len(providers_list))
+    
+    all_markets: List[Dict[str, Any]] = []
+    
+    for provider in providers_list:
+        cursor = (
+            db.markets.find({"provider": provider}, {"_id": 0})
+            .sort([("fetched_at", -1)])
+            .limit(per_provider + 2)  # fetch a few extra for variety
+        )
+        items = await cursor.to_list(length=per_provider + 2)
+        all_markets.extend(items)
+    
+    # Interleave markets from different providers for variety
+    result: List[Dict[str, Any]] = []
+    by_provider: Dict[str, List[Dict[str, Any]]] = {p: [] for p in providers_list}
+    for m in all_markets:
+        by_provider[m["provider"]].append(m)
+    
+    # Round-robin pick from each provider
+    idx = 0
+    while len(result) < limit:
+        added = False
+        for provider in providers_list:
+            if by_provider[provider]:
+                result.append(by_provider[provider].pop(0))
+                added = True
+                if len(result) >= limit:
+                    break
+        if not added:
+            break
+    
+    # Convert fetched_at to datetime if string
+    for it in result:
+        if isinstance(it.get("fetched_at"), str):
+            it["fetched_at"] = datetime.fromisoformat(it["fetched_at"])
+    
+    return [
+        MarketOut(
+            id=it["id"],
+            provider=it["provider"],
+            title=it.get("title") or "(untitled)",
+            url=it.get("url") or "",
+            slug=it.get("slug"),
+            external_id=it.get("external_id"),
+            category=it.get("category"),
+            yes_price=it.get("yes_price"),
+            no_price=it.get("no_price"),
+            volume_24h=it.get("volume_24h"),
+            liquidity=it.get("liquidity"),
+            status=it.get("status", "unknown"),
+            fetched_at=it.get("fetched_at") if isinstance(it.get("fetched_at"), datetime) else datetime.fromisoformat(it.get("fetched_at")),
+        )
+        for it in result
+    ]
+
+
 @api_router.get("/")
 async def root():
     return {"message": "Forecast Insight API"}
