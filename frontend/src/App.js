@@ -712,6 +712,31 @@ function SmallPostCard({ href, title, subtitle, meta, testidPrefix }) {
 }
 
 function MarketsPage({ langState }) {
+
+function ProviderColumn({ title, items, testidPrefix, langState, className }) {
+  return (
+    <div data-testid={testidPrefix} className={`space-y-3 ${className || ""}`.trim()}>
+      <div className="flex items-center justify-between">
+        <h2 data-testid={`${testidPrefix}-title`} className="text-base font-semibold text-foreground">
+          {title}
+        </h2>
+        <Badge data-testid={`${testidPrefix}-count`} variant="secondary" className="rounded-full">
+          {items.length}
+        </Badge>
+      </div>
+      <div data-testid={`${testidPrefix}-list`} className="grid gap-3">
+        {items.length === 0 ? (
+          <div data-testid={`${testidPrefix}-empty`} className="rounded-2xl border bg-card/70 p-4 text-sm text-muted-foreground">
+            —
+          </div>
+        ) : (
+          items.map((m) => <MarketCard key={m.id} market={m} langState={langState} />)
+        )}
+      </div>
+    </div>
+  );
+}
+
   const { t } = langState;
   const [provider, setProvider] = useState("all");
   const [q, setQ] = useState("");
