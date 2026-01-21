@@ -1380,7 +1380,13 @@ async def list_markets(
     if q:
         query["title"] = {"$regex": re.escape(q), "$options": "i"}
 
-    cursor = db.markets.find(query, {"_id": 0}).sort([("fetched_at", -1)]).skip(offset).limit(min(limit, 100))
+    # Sort by fetched_at desc, then provider to keep a stable grouping when timestamps tie
+    cursor = (
+        db.markets.find(query, {"_id": 0})
+        .sort([("fetched_at", -1), ("provider", 1)])
+        .skip(offset)
+        .limit(min(limit, 100))
+    )
     items = await cursor.to_list(length=min(limit, 100))
 
     for it in items:
