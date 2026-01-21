@@ -756,9 +756,10 @@ async def llm_build_news_bundle(items: List[Dict[str, str]]) -> List[Dict[str, A
         raise HTTPException(status_code=500, detail="LLM schema mismatch")
 
     cleaned: List[Dict[str, Any]] = []
-    for it in news:
+    for idx, it in enumerate(news):
         if not isinstance(it, dict):
             continue
+
         # sanitize
         for k in [
             "source_url",
@@ -779,10 +780,32 @@ async def llm_build_news_bundle(items: List[Dict[str, str]]) -> List[Dict[str, A
             "body_zh",
         ]:
             it[k] = safe_text(it.get(k, ""), 12000) or ""
+
+        # Fallbacks if the model left something blank
+        fallback_title = safe_text(items[idx].get("title", ""), 260) or ""
+        it["title_en"] = it.get("title_en") or fallback_title
+        it["title_ru"] = it.get("title_ru") or it["title_en"]
+        it["title_fr"] = it.get("title_fr") or it["title_en"]
+        it["title_es"] = it.get("title_es") or it["title_en"]
+        it["title_zh"] = it.get("title_zh") or it["title_en"]
+
+        it["summary_en"] = it.get("summary_en") or ""
+        it["summary_ru"] = it.get("summary_ru") or it["summary_en"]
+        it["summary_fr"] = it.get("summary_fr") or it["summary_en"]
+        it["summary_es"] = it.get("summary_es") or it["summary_en"]
+        it["summary_zh"] = it.get("summary_zh") or it["summary_en"]
+
+        it["body_en"] = it.get("body_en") or ""
+        it["body_ru"] = it.get("body_ru") or it["body_en"]
+        it["body_fr"] = it.get("body_fr") or it["body_en"]
+        it["body_es"] = it.get("body_es") or it["body_en"]
+        it["body_zh"] = it.get("body_zh") or it["body_en"]
+
         tags = it.get("tags")
         if not isinstance(tags, list):
             tags = []
         it["tags"] = [safe_text(x, 40) for x in tags if x]
+
         cleaned.append(it)
 
     return cleaned
@@ -922,8 +945,15 @@ async def llm_generate_analytics_articles(stats: Dict[str, Any]) -> List[Dict[st
         ],
     }
 
-    chat = LlmChat(api_key=api_key, session_id=f"analytics-{uuid.uuid4()}", system_message=system).with_model(
-        "openai", "gpt-5.2"
+    chat = (
+        LlmChat(api_key=api_key, session_id=f"analytics-{uuid.uuid4()}", system_message=system)
+        .with_model("openai", "gpt-4o")
+        .with_params(
+            response_format={"type": "json_object"},
+            temperature=0.3,
+            max_tokens=6000,
+            max_budget=8,
+        )
     )
 
     resp = await chat.send_message(UserMessage(text=str(prompt)))
