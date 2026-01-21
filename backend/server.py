@@ -694,117 +694,129 @@ def extract_article_evidence(url: str) -> Dict[str, str]:
         return {"meta": "", "excerpt": ""}
 
 
-async def llm_summarize_translate_news(
-    *,
-    title: str,
-    source_url: str,
-    meta: str,
-    excerpt: str,
-) -> Dict[str, Any]:
+async def llm_build_news_bundle(items: List[Dict[str, str]]) -> List[Dict[str, Any]]:
+    """One-call LLM: takes a list of evidence objects and returns translated summaries.
+
+    This reduces cost vs 10 separate calls.
+    """
     api_key = os.environ.get("EMERGENT_LLM_KEY")
     if not api_key:
         raise HTTPException(status_code=500, detail="LLM key not configured")
 
     system = (
         "You are an editor for a multilingual news digest about prediction markets. "
-        "You must ONLY use the provided evidence (title, meta description, excerpt). "
-        "Never invent facts. Do not quote long verbatim passages. Paraphrase in your own words. "
+        "You must ONLY use the provided evidence. Never invent facts. "
+        "Do not quote long verbatim passages. Paraphrase in your own words. "
         "Return STRICT JSON only."
     )
 
     prompt = {
-        "task": "Create a short news item summary and translate it.",
-        "source_url": source_url,
-        "evidence": {
-            "title": title,
-            "meta_description": meta,
-            "excerpt": excerpt,
-        },
+        "task": "Create a multilingual digest of news items about prediction markets.",
+        "items": items,
         "output_schema": {
-            "title_ru": "...",
-            "title_en": "...",
-            "title_fr": "...",
-            "title_es": "...",
-            "title_zh": "...",
-            "summary_ru": "1-2 sentences",
-            "summary_en": "1-2 sentences",
-            "summary_fr": "1-2 sentences",
-            "summary_es": "1-2 sentences",
-            "summary_zh": "1-2 sentences",
-            "body_ru": "2-5 short paragraphs + bullet list (markdown)",
-            "body_en": "...",
-            "body_fr": "...",
-            "body_es": "...",
-            "body_zh": "...",
-            "tags": ["prediction markets", "kalshi", "polymarket", "regulation"],
+            "news": [
+                {
+                    "source_url": "...",
+                    "title_ru": "...",
+                    "title_en": "...",
+                    "title_fr": "...",
+                    "title_es": "...",
+                    "title_zh": "...",
+                    "summary_ru": "1-2 sentences",
+                    "summary_en": "1-2 sentences",
+                    "summary_fr": "1-2 sentences",
+                    "summary_es": "1-2 sentences",
+                    "summary_zh": "1-2 sentences",
+                    "body_ru": "2-5 short paragraphs + bullet list (markdown)",
+                    "body_en": "...",
+                    "body_fr": "...",
+                    "body_es": "...",
+                    "body_zh": "...",
+                    "tags": ["prediction markets", "kalshi", "polymarket", "regulation"],
+                }
+            ]
         },
         "constraints": [
-            "No more than ~900 words per language.",
+            "Exactly return the same number of items as input.",
+            "No more than ~500 words per language per item.",
             "Use neutral tone.",
-            "Include a final bullet list of 3-5 key takeaways.",
+            "Each body must end with a bullet list of 3-5 key takeaways.",
         ],
     }
 
-    chat = LlmChat(api_key=api_key, session_id=f"news-{uuid.uuid4()}", system_message=system).with_model(
-        "openai", "gpt-5.2"
+    # Use a cheaper default model for bulk translation/summarization
+    chat = (
+        LlmChat(api_key=api_key, session_id=f"news-bundle-{uuid.uuid4()}", system_message=system)
+        .with_model("openai", "gpt-4o")
+        .with_params(
+            response_format={"type": "json_object"},
+            temperature=0.2,
+            max_tokens=3000,
+            max_budget=3,
+        )
     )
 
     resp = await chat.send_message(UserMessage(text=str(prompt)))
-
-    # resp can be string or object; normalize
     text = resp if isinstance(resp, str) else str(resp)
 
-    # Try parse JSON from response
     import json
 
     try:
         data = json.loads(text)
     except Exception:
-        # Attempt to extract JSON block
         m = re.search(r"\{.*\}", text, flags=re.S)
         if not m:
             raise HTTPException(status_code=500, detail="LLM returned non-JSON")
         data = json.loads(m.group(0))
 
-    # Minimal sanitization
-    for k in [
-        "title_ru",
-        "title_en",
-        "title_fr",
-        "title_es",
-        "title_zh",
-        "summary_ru",
-        "summary_en",
-        "summary_fr",
-        "summary_es",
-        "summary_zh",
-        "body_ru",
-        "body_en",
-        "body_fr",
-        "body_es",
-        "body_zh",
-    ]:
-        data[k] = safe_text(data.get(k, ""), 12000) or ""
+    news = data.get("news")
+    if not isinstance(news, list):
+        raise HTTPException(status_code=500, detail="LLM schema mismatch")
 
-    tags = data.get("tags")
-    if not isinstance(tags, list):
-        tags = []
-    data["tags"] = [safe_text(x, 40) for x in tags if x]
+    cleaned: List[Dict[str, Any]] = []
+    for it in news:
+        if not isinstance(it, dict):
+            continue
+        # sanitize
+        for k in [
+            "source_url",
+            "title_ru",
+            "title_en",
+            "title_fr",
+            "title_es",
+            "title_zh",
+            "summary_ru",
+            "summary_en",
+            "summary_fr",
+            "summary_es",
+            "summary_zh",
+            "body_ru",
+            "body_en",
+            "body_fr",
+            "body_es",
+            "body_zh",
+        ]:
+            it[k] = safe_text(it.get(k, ""), 12000) or ""
+        tags = it.get("tags")
+        if not isinstance(tags, list):
+            tags = []
+        it["tags"] = [safe_text(x, 40) for x in tags if x]
+        cleaned.append(it)
 
-    return data
+    return cleaned
 
 
-async def import_news_top10() -> Tuple[int, List[Dict[str, str]]]:
-    candidates = gdelt_fetch_candidates(limit=35)
+async def import_news(limit: int = 10) -> Tuple[int, List[Dict[str, str]]]:
+    candidates = gdelt_fetch_candidates(limit=60)
 
-    imported = 0
     errors: List[Dict[str, str]] = []
 
-    # Deduplicate by domain+title
+    # Prepare evidence list (avoid duplicates, avoid already imported)
+    prepared: List[Dict[str, str]] = []
     seen = set()
 
     for art in candidates:
-        if imported >= 10:
+        if len(prepared) >= limit:
             break
 
         url = art.get("url")
@@ -812,57 +824,73 @@ async def import_news_top10() -> Tuple[int, List[Dict[str, str]]]:
         if not url or not title:
             continue
 
-        key = f"{art.get('domain','')}::{title[:120]}"
-        if key in seen:
-            continue
-        seen.add(key)
-
         # Skip if already in DB
         exists = await db.news.find_one({"source_url": url}, {"_id": 0, "id": 1})
         if exists:
             continue
 
+        key = f"{art.get('domain','')}::{title[:140]}"
+        if key in seen:
+            continue
+        seen.add(key)
+
         evidence = extract_article_evidence(url)
-        meta = evidence.get("meta", "")
-        excerpt = evidence.get("excerpt", "")
+        prepared.append(
+            {
+                "source_url": url,
+                "title": safe_text(title, 300) or "",
+                "publisher": safe_text(art.get("domain") or art.get("sourceCountry") or "", 80) or "",
+                "seen_date": safe_text(art.get("seendate") or "", 40) or "",
+                "meta_description": evidence.get("meta", ""),
+                "excerpt": evidence.get("excerpt", ""),
+            }
+        )
+
+    if not prepared:
+        return 0, errors
+
+    # One-call LLM to generate multilingual items
+    try:
+        items = await llm_build_news_bundle(prepared)
+    except Exception as e:
+        logger.exception("news import failed")
+        return 0, [{"error": str(e)}]
+
+    imported = 0
+    for i, art in enumerate(items):
+        url = art.get("source_url") or prepared[i].get("source_url")
+        if not url:
+            continue
+
+        now = now_utc()
+        doc = {
+            "id": str(uuid.uuid4()),
+            "title_ru": art.get("title_ru", ""),
+            "title_en": art.get("title_en", ""),
+            "title_fr": art.get("title_fr", ""),
+            "title_es": art.get("title_es", ""),
+            "title_zh": art.get("title_zh", ""),
+            "summary_ru": art.get("summary_ru", ""),
+            "summary_en": art.get("summary_en", ""),
+            "summary_fr": art.get("summary_fr", ""),
+            "summary_es": art.get("summary_es", ""),
+            "summary_zh": art.get("summary_zh", ""),
+            "body_ru": art.get("body_ru", ""),
+            "body_en": art.get("body_en", ""),
+            "body_fr": art.get("body_fr", ""),
+            "body_es": art.get("body_es", ""),
+            "body_zh": art.get("body_zh", ""),
+            "source_url": url,
+            "tags": art.get("tags", []),
+            "published_at": prepared[i].get("seen_date") or to_iso(now),
+            "created_at": to_iso(now),
+            "updated_at": to_iso(now),
+        }
 
         try:
-            ai = await llm_summarize_translate_news(
-                title=title,
-                source_url=url,
-                meta=meta,
-                excerpt=excerpt,
-            )
-
-            now = now_utc()
-            doc = {
-                "id": str(uuid.uuid4()),
-                "title_ru": ai.get("title_ru", ""),
-                "title_en": ai.get("title_en", ""),
-                "title_fr": ai.get("title_fr", ""),
-                "title_es": ai.get("title_es", ""),
-                "title_zh": ai.get("title_zh", ""),
-                "summary_ru": ai.get("summary_ru", ""),
-                "summary_en": ai.get("summary_en", ""),
-                "summary_fr": ai.get("summary_fr", ""),
-                "summary_es": ai.get("summary_es", ""),
-                "summary_zh": ai.get("summary_zh", ""),
-                "body_ru": ai.get("body_ru", ""),
-                "body_en": ai.get("body_en", ""),
-                "body_fr": ai.get("body_fr", ""),
-                "body_es": ai.get("body_es", ""),
-                "body_zh": ai.get("body_zh", ""),
-                "source_url": url,
-                "tags": ai.get("tags", []),
-                "published_at": art.get("seendate") or to_iso(now),
-                "created_at": to_iso(now),
-                "updated_at": to_iso(now),
-            }
-
             await db.news.insert_one(doc)
             imported += 1
         except Exception as e:
-            logger.exception("news import failed")
             errors.append({"url": url, "error": str(e)})
 
     return imported, errors
@@ -1277,21 +1305,7 @@ async def delete_article(article_id: str, _: Dict[str, Any] = Depends(require_ad
 @api_router.post("/admin/news/import")
 async def admin_import_news(payload: ImportNewsIn, _: Dict[str, Any] = Depends(require_admin)):
     limit = max(1, min(int(payload.limit or 10), 10))
-    imported, errors = await import_news_top10()
-    # If user requested fewer than 10, keep only that many by deleting newest extras
-    if imported > limit:
-        # delete most recently created beyond limit
-        ids = (
-            await db.news.find({"source_url": {"$ne": ""}}, {"_id": 0, "id": 1})
-            .sort([("created_at", -1)])
-            .skip(limit)
-            .limit(100)
-            .to_list(100)
-        )
-        if ids:
-            await db.news.delete_many({"id": {"$in": [x["id"] for x in ids]}})
-        imported = limit
-
+    imported, errors = await import_news(limit=limit)
     return {"imported": imported, "errors": errors}
 
 
