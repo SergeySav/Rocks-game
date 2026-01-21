@@ -491,7 +491,7 @@ function HomePage({ langState }) {
     const load = async () => {
       try {
         const [m, n, a, p] = await Promise.all([
-          axios.get(`${API}/home/featured-markets?limit=8`),
+          axios.get(`${API}/home/featured-markets?limit=8&lang=${lang}`),
           axios.get(`${API}/news?limit=4&offset=0`),
           axios.get(`${API}/articles?limit=4&offset=0`),
           axios.get(`${API}/providers/status`),
@@ -505,7 +505,7 @@ function HomePage({ langState }) {
       }
     };
     load();
-  }, []);
+  }, [lang]);
 
   return (
     <div data-testid="home-page" className="space-y-8">
