@@ -429,9 +429,9 @@ def fetch_polymarket_markets(limit: int = 75, offset: int = 0) -> List[Dict[str,
     for m in data:
         title = m.get("question") or m.get("title") or "(untitled)"
         slug = m.get("slug")
-        market_url = m.get("url")
-        if not market_url and slug:
-            market_url = f"https://polymarket.com/market/{slug}"
+        
+        # Correct Polymarket URL format: https://polymarket.com/event/{slug}
+        market_url = f"https://polymarket.com/event/{slug}" if slug else "https://polymarket.com"
 
         yes_price = None
         no_price = None
@@ -439,12 +439,16 @@ def fetch_polymarket_markets(limit: int = 75, offset: int = 0) -> List[Dict[str,
             yes_price = _to_float(m.get("outcomePrices")[0])
             no_price = _to_float(m.get("outcomePrices")[1])
 
+        # Only include active markets with prices
+        if not m.get("active") or yes_price is None:
+            continue
+
         market = {
             "provider": "polymarket",
             "external_id": str(m.get("id") or m.get("conditionId") or slug or ""),
             "title": safe_text(title, 260) or "(untitled)",
             "slug": slug,
-            "url": market_url or "https://polymarket.com",
+            "url": market_url,
             "category": safe_text(m.get("category"), 80),
             "yes_price": yes_price,
             "no_price": no_price,
@@ -460,7 +464,7 @@ def fetch_polymarket_markets(limit: int = 75, offset: int = 0) -> List[Dict[str,
 
 
 def fetch_kalshi_events(limit: int = 75) -> List[Dict[str, Any]]:
-    url = f"https://api.elections.kalshi.com/trade-api/v2/events?limit={min(limit, 200)}"
+    url = f"https://api.elections.kalshi.com/trade-api/v2/events?limit={min(limit, 200)}&status=open"
     resp = _requests_get(url, timeout=25)
     resp.raise_for_status()
     data = resp.json()
@@ -473,20 +477,27 @@ def fetch_kalshi_events(limit: int = 75) -> List[Dict[str, Any]]:
         if not event_ticker:
             continue
 
-        url_guess = f"https://kalshi.com/markets/{event_ticker}"
+        # Correct Kalshi URL format: https://kalshi.com/events/{event_ticker}
+        market_url = f"https://kalshi.com/events/{event_ticker}"
+        
+        # Try to get volume from mutually_exclusive if available
+        volume = None
+        if isinstance(ev.get("mutually_exclusive"), bool):
+            volume = _to_float(ev.get("volume"))
+        
         out.append(
             {
                 "provider": "kalshi",
                 "external_id": str(event_ticker),
                 "title": safe_text(title, 260) or "(untitled)",
                 "slug": str(event_ticker),
-                "url": url_guess,
+                "url": market_url,
                 "category": safe_text(ev.get("category"), 80),
                 "yes_price": None,
                 "no_price": None,
-                "volume_24h": None,
+                "volume_24h": volume,
                 "liquidity": None,
-                "status": "unknown",
+                "status": "open",
                 "raw": ev,
             }
         )
