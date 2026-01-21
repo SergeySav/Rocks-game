@@ -676,8 +676,23 @@ def extract_article_evidence(url: str) -> Dict[str, str]:
 
         # Try <article> first
         container = soup.find("article") or soup.body
-        paras = []
+        paras: List[str] = []
         if container:
+            for p in container.find_all("p"):
+                txt = " ".join(p.get_text(" ").split())
+                if txt and len(txt) > 40:
+                    paras.append(txt)
+                if len("\n".join(paras)) > 2500:
+                    break
+
+        excerpt = "\n".join(paras)
+        excerpt = safe_text(excerpt, 2800) or ""
+
+        # If no article paragraphs, fallback to meta only
+        return {"meta": safe_text(meta_desc, 600) or "", "excerpt": excerpt}
+    except Exception:
+        return {"meta": "", "excerpt": ""}
+
 
 async def llm_translate_missing(news_items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """Translate EN fields into RU/FR/ES/ZH for items where translation is missing.
@@ -750,21 +765,6 @@ async def llm_translate_missing(news_items: List[Dict[str, Any]]) -> List[Dict[s
         cleaned.append(it)
 
     return cleaned
-
-            for p in container.find_all("p"):
-                txt = " ".join(p.get_text(" ").split())
-                if txt and len(txt) > 40:
-                    paras.append(txt)
-                if len("\n".join(paras)) > 2500:
-                    break
-
-        excerpt = "\n".join(paras)
-        excerpt = safe_text(excerpt, 2800) or ""
-
-        # If no article paragraphs, fallback to meta only
-        return {"meta": safe_text(meta_desc, 600) or "", "excerpt": excerpt}
-    except Exception:
-        return {"meta": "", "excerpt": ""}
 
 
 def _looks_cyrillic(s: str) -> bool:
