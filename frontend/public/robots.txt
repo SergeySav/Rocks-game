@@ -1,0 +1,19 @@
+# Robots.txt for Forecast Insight
+# Prediction Markets Analytics Platform
+
+User-agent: *
+Allow: /
+Allow: /markets
+Allow: /news
+Allow: /analytics
+
+# Disallow admin and auth pages
+Disallow: /admin
+Disallow: /login
+Disallow: /register
+
+# Sitemaps
+Sitemap: https://predixmarket-1.preview.emergentagent.com/sitemap.xml
+
+# Crawl delay (optional, for rate limiting)
+Crawl-delay: 1
