@@ -383,11 +383,9 @@ async def ensure_indexes() -> None:
     await db.news.create_index([("published_at", -1)])
     await db.articles.create_index([("published_at", -1)])
     # Unique only for non-empty URLs. Without partialFilterExpression, empty-string duplicates break unique index.
-    await db.news.create_index(
-        "source_url",
-        unique=True,
-        partialFilterExpression={"source_url": {"$type": "string", "$ne": ""}},
-    )
+    # NOTE: Some Mongo deployments have limited partial index expression support.
+    # For MVP we keep this as a non-unique index and dedupe at application level.
+    await db.news.create_index("source_url")
 
 
 async def seed_content_if_empty() -> None:
