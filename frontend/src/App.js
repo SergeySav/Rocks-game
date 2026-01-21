@@ -652,27 +652,39 @@ function HomePage({ langState }) {
         </div>
       </section>
 
-      {/* Providers Status Dashboard - At the end */}
+      {/* Providers Status Dashboard - Compact */}
       <section>
-        <h2 data-testid="providers-status-title" className="text-2xl font-semibold mb-4">
+        <h2 data-testid="providers-status-title" className="text-lg font-medium mb-3 text-muted-foreground">
           {t.providersStatus}
         </h2>
-        <div data-testid="providers-status-grid" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div data-testid="providers-status-grid" className="flex flex-wrap gap-2">
           {providers ? (
             <>
-              <StatusCard name={t.polymarket} value={providers.polymarket} testid="provider-status-polymarket" />
-              <StatusCard name={t.kalshi} value={providers.kalshi} testid="provider-status-kalshi" />
-              <StatusCard name={t.opinion} value={providers.opinion} testid="provider-status-opinion" />
-              <StatusCard name="Manifold" value={providers.manifold} testid="provider-status-manifold" />
-              <StatusCard name="Futuur" value={providers.futuur} testid="provider-status-futuur" />
+              <StatusBadge name={t.polymarket} value={providers.polymarket} testid="provider-status-polymarket" />
+              <StatusBadge name={t.kalshi} value={providers.kalshi} testid="provider-status-kalshi" />
+              <StatusBadge name={t.opinion} value={providers.opinion} testid="provider-status-opinion" />
+              <StatusBadge name="Manifold" value={providers.manifold} testid="provider-status-manifold" />
+              <StatusBadge name="Futuur" value={providers.futuur} testid="provider-status-futuur" />
             </>
           ) : (
-            <div data-testid="providers-status-loading" className="text-sm text-muted-foreground col-span-5">
+            <div data-testid="providers-status-loading" className="text-xs text-muted-foreground">
               Loading…
             </div>
           )}
         </div>
       </section>
+    </div>
+  );
+}
+
+function StatusBadge({ name, value, testid }) {
+  const status = typeof value === "object" ? value.status : value;
+  const count = typeof value === "object" ? value.count : null;
+  
+  return (
+    <div data-testid={testid} className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium ${status === "ok" ? "bg-green-100 text-green-700" : status === "needs_token" ? "bg-yellow-100 text-yellow-700" : "bg-gray-100 text-gray-600"}`}>
+      <span>{name}</span>
+      <span className="font-bold">{count ?? 0}</span>
     </div>
   );
 }
