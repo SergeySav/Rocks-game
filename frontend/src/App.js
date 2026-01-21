@@ -334,7 +334,6 @@ function useAuth() {
 
   useEffect(() => {
     refreshMe();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
   const login = async (email, password) => {
@@ -729,7 +728,6 @@ function MarketsPage({ langState }) {
   useEffect(() => {
     // Auto-reload when provider changes (fixes provider filter buttons)
     load(provider, q);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [provider]);
 
   return (
