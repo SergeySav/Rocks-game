@@ -1009,7 +1009,7 @@ function MarketsPage({ langState }) {
                       : [
                           { key: "polymarket", title: t.polymarket, items: polymarketItems, testid: "markets-column-polymarket" },
                           { key: "kalshi", title: t.kalshi, items: kalshiItems, testid: "markets-column-kalshi" },
-                          { key: "others", title: othersTitle, items: interleavedOthers, testid: "markets-column-others" },
+                          { key: "others", title: "Others", items: interleavedOthers, testid: "markets-column-others" },
                         ];
 
           // No blank columns
