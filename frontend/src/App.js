@@ -1343,6 +1343,8 @@ function AdminPage({ langState, auth }) {
     tags: "",
   });
   const [refreshing, setRefreshing] = useState(false);
+  const [importingNews, setImportingNews] = useState(false);
+  const [generatingArticles, setGeneratingArticles] = useState(false);
   const [providerKeys, setProviderKeys] = useState({ opinion_apikey_set: false });
   const [opinionKeyInput, setOpinionKeyInput] = useState("");
 
