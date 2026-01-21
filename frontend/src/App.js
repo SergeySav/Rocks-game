@@ -296,13 +296,13 @@ const translations = {
   },
 };
 
-// Alphabetical (English names): Chinese, English, French, Russian, Spanish
+// Alphabetical by label (Latin first)
 const LANG_OPTIONS = [
-  { code: "zh", label: "中文" },
   { code: "en", label: "EN" },
+  { code: "es", label: "ES" },
   { code: "fr", label: "FR" },
   { code: "ru", label: "RU" },
-  { code: "es", label: "ES" },
+  { code: "zh", label: "中文" },
 ];
 
 function useLang() {
