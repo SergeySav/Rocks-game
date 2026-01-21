@@ -208,7 +208,7 @@ class UserPublic(BaseModel):
     is_admin: bool
 
 
-Provider = Literal["polymarket", "kalshi", "opinion"]
+Provider = Literal["polymarket", "kalshi", "opinion", "manifold", "futuur"]
 
 
 class MarketOut(BaseModel):
