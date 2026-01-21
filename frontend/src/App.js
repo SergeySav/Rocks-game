@@ -1016,8 +1016,18 @@ function MarketsPage({ langState }) {
             );
           }
 
-          // "All" selected - combine all markets into a flat grid
-          const allMarkets = [...polymarketItems, ...kalshiItems, ...interleavedOthers];
+          // "All" selected - interleave markets from ALL providers
+          const allLists = [polymarketItems, kalshiItems, opinionItems, manifoldItems, futuurItems];
+          const maxLen = Math.max(...allLists.map(l => l.length));
+          const interleavedAll = [];
+          
+          for (let i = 0; i < maxLen; i++) {
+            if (polymarketItems[i]) interleavedAll.push(polymarketItems[i]);
+            if (kalshiItems[i]) interleavedAll.push(kalshiItems[i]);
+            if (opinionItems[i]) interleavedAll.push(opinionItems[i]);
+            if (manifoldItems[i]) interleavedAll.push(manifoldItems[i]);
+            if (futuurItems[i]) interleavedAll.push(futuurItems[i]);
+          }
 
           return (
             <div data-testid="markets-grid" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
