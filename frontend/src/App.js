@@ -740,20 +740,43 @@ function MarketsPage({ langState }) {
   const { t } = langState;
   const [provider, setProvider] = useState("all");
   const [q, setQ] = useState("");
-  const [items, setItems] = useState([]);
+  const [lists, setLists] = useState({
+    polymarket: [],
+    kalshi: [],
+    opinion: [],
+    manifold: [],
+    futuur: [],
+  });
   const [loading, setLoading] = useState(true);
+
+  const fetchProvider = async (p, nextQ) => {
+    const params = new URLSearchParams();
+    params.set("limit", "60");
+    params.set("offset", "0");
+    params.set("provider", p);
+    if (nextQ.trim()) params.set("q", nextQ.trim());
+    const res = await axios.get(`${API}/markets?${params.toString()}`);
+    return res.data || [];
+  };
 
   const load = useCallback(
     async (nextProvider = provider, nextQ = q) => {
       setLoading(true);
       try {
-        const params = new URLSearchParams();
-        params.set("limit", "60");
-        params.set("offset", "0");
-        if (nextProvider !== "all") params.set("provider", nextProvider);
-        if (nextQ.trim()) params.set("q", nextQ.trim());
-        const res = await axios.get(`${API}/markets?${params.toString()}`);
-        setItems(res.data || []);
+        if (nextProvider === "all") {
+          // Fetch each provider so "All" really shows all markets (grouped)
+          const [pm, ka, op, ma, fu] = await Promise.all([
+            fetchProvider("polymarket", nextQ),
+            fetchProvider("kalshi", nextQ),
+            fetchProvider("opinion", nextQ),
+            fetchProvider("manifold", nextQ),
+            fetchProvider("futuur", nextQ),
+          ]);
+          setLists({ polymarket: pm, kalshi: ka, opinion: op, manifold: ma, futuur: fu });
+        } else {
+          const one = await fetchProvider(nextProvider, nextQ);
+          setLists({ polymarket: [], kalshi: [], opinion: [], manifold: [], futuur: [], [nextProvider]: one });
+        }
       } catch (e) {
         toast({ title: "API error", description: String(e?.message || e) });
       } finally {
@@ -764,7 +787,6 @@ function MarketsPage({ langState }) {
   );
 
   useEffect(() => {
-    // Auto-reload when provider changes (fixes provider filter buttons)
     load(provider, q);
   }, [provider, q, load]);
 
@@ -864,27 +886,30 @@ function MarketsPage({ langState }) {
                     ? "其他"
                     : "Others";
 
-          const polymarketItems = items.filter((x) => x.provider === "polymarket");
-          const kalshiItems = items.filter((x) => x.provider === "kalshi");
-          const othersItems = items.filter((x) => x.provider !== "polymarket" && x.provider !== "kalshi");
+          const polymarketItems = lists.polymarket || [];
+          const kalshiItems = lists.kalshi || [];
+          const othersItems = [...(lists.opinion || []), ...(lists.manifold || []), ...(lists.futuur || [])];
 
-          // When a specific provider tab is chosen, show only that provider to avoid empty columns.
+          // When a specific provider tab is chosen, show only that provider.
           const baseColumns =
             provider === "polymarket"
               ? [{ key: "polymarket", title: t.polymarket, items: polymarketItems, testid: "markets-column-polymarket" }]
               : provider === "kalshi"
                 ? [{ key: "kalshi", title: t.kalshi, items: kalshiItems, testid: "markets-column-kalshi" }]
                 : provider === "opinion"
-                  ? [{ key: "others", title: t.opinion, items: items.filter((x) => x.provider === "opinion"), testid: "markets-column-others" }]
-                  : [
-                      { key: "polymarket", title: t.polymarket, items: polymarketItems, testid: "markets-column-polymarket" },
-                      { key: "kalshi", title: t.kalshi, items: kalshiItems, testid: "markets-column-kalshi" },
-                      { key: "others", title: othersTitle, items: othersItems, testid: "markets-column-others" },
-                    ];
+                  ? [{ key: "opinion", title: t.opinion, items: lists.opinion || [], testid: "markets-column-others" }]
+                  : provider === "manifold"
+                    ? [{ key: "manifold", title: "Manifold", items: lists.manifold || [], testid: "markets-column-others" }]
+                    : provider === "futuur"
+                      ? [{ key: "futuur", title: "Futuur", items: lists.futuur || [], testid: "markets-column-others" }]
+                      : [
+                          { key: "polymarket", title: t.polymarket, items: polymarketItems, testid: "markets-column-polymarket" },
+                          { key: "kalshi", title: t.kalshi, items: kalshiItems, testid: "markets-column-kalshi" },
+                          { key: "others", title: othersTitle, items: othersItems, testid: "markets-column-others" },
+                        ];
 
-          // Only remove empty columns when a specific provider tab is selected.
-          // For "All" we keep all 3 columns (even if one is empty) to preserve the intended layout.
-          const columns = provider === "all" ? baseColumns : baseColumns.filter((c) => (c.items || []).length > 0);
+          // No blank columns
+          const columns = baseColumns.filter((c) => (c.items || []).length > 0);
 
           const spanClass = columns.length <= 1 ? "lg:col-span-12" : columns.length === 2 ? "lg:col-span-6" : "lg:col-span-4";
 
