@@ -1116,7 +1116,7 @@ function AnalyticsDetailPage({ langState, auth }) {
     <div data-testid="analytics-detail-page" className="space-y-6">
       <Card className="rounded-2xl bg-card/70">
         <CardHeader>
-          <CardTitle data-testid="analytics-detail-title">{localizedField(lang, item.title_ru, item.title_en)}</CardTitle>
+          <CardTitle data-testid="analytics-detail-title">{localizedField(lang, item.title_ru, item.title_en, item.title_fr, item.title_es, item.title_zh)}</CardTitle>
           <CardDescription data-testid="analytics-detail-meta">{new Date(item.published_at).toLocaleString()}</CardDescription>
         </CardHeader>
         <CardContent>
