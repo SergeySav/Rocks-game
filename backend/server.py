@@ -1379,6 +1379,101 @@ async def build_platform_stats() -> Dict[str, Any]:
     }
 
 
+async def llm_generate_real_analytics(stats: Dict[str, Any], top_markets: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Generate 5 in-depth analytical articles based on real market data."""
+    api_key = os.environ.get("EMERGENT_LLM_KEY")
+    if not api_key:
+        raise HTTPException(status_code=500, detail="LLM key not configured")
+
+    system = (
+        "You are an expert financial analyst specializing in prediction markets. "
+        "Write 5 comprehensive analytical articles using the provided real market data. "
+        "Each article should be professional, data-driven, and useful for traders and researchers. "
+        "Include specific market examples and probabilities from the data. "
+        "Write in all 5 languages: English, Russian, French, Spanish, Chinese. "
+        "Return STRICT JSON only."
+    )
+
+    prompt = {
+        "task": "Generate 5 high-quality analytical articles about prediction markets using this real data",
+        "platform_stats": stats,
+        "top_markets_by_liquidity": top_markets,
+        "article_topics": [
+            "1. Market Overview: Analysis of current top prediction markets across all platforms, highlighting most liquid and active markets",
+            "2. Cross-Platform Comparison: Detailed comparison of Polymarket, Kalshi, Opinion.trade, Manifold, and Futuur - fees, liquidity, market types",
+            "3. Arbitrage Opportunities: How to identify and exploit price differences between platforms, with real examples",
+            "4. Risk Management: Understanding prediction market risks, position sizing, and portfolio diversification strategies",
+            "5. Market Making & Liquidity: How market makers work, understanding spreads, and evaluating market depth"
+        ],
+        "output_schema": {
+            "articles": [
+                {
+                    "title_en": "English title",
+                    "title_ru": "Russian title (Cyrillic)",
+                    "title_fr": "French title",
+                    "title_es": "Spanish title",
+                    "title_zh": "Chinese title (Simplified)",
+                    "excerpt_en": "English excerpt (2-3 sentences)",
+                    "excerpt_ru": "Russian excerpt",
+                    "excerpt_fr": "French excerpt",
+                    "excerpt_es": "Spanish excerpt",
+                    "excerpt_zh": "Chinese excerpt",
+                    "body_en": "Full article in English (markdown, 800-1200 words)",
+                    "body_ru": "Full article in Russian (markdown)",
+                    "body_fr": "Full article in French (markdown)",
+                    "body_es": "Full article in Spanish (markdown)",
+                    "body_zh": "Full article in Chinese (markdown)",
+                    "tags": ["tag1", "tag2"]
+                }
+            ]
+        },
+        "constraints": [
+            "Return STRICT JSON only, no code fences",
+            "Exactly 5 articles",
+            "Use real market data and probabilities from the provided data",
+            "Include markdown tables where appropriate",
+            "Each article 800-1200 words",
+            "Professional tone suitable for traders and analysts",
+            "Use Cyrillic for Russian, Simplified Chinese for ZH"
+        ]
+    }
+
+    chat = (
+        LlmChat(api_key=api_key, session_id=f"real-analytics-{uuid.uuid4()}", system_message=system)
+        .with_model("openai", "gpt-4o")
+        .with_params(
+            response_format={"type": "json_object"},
+            temperature=0.3,
+            max_tokens=12000,
+            max_budget=15,
+        )
+    )
+
+    resp = await chat.send_message(UserMessage(text=str(prompt)))
+    text = resp if isinstance(resp, str) else str(resp)
+
+    import json
+
+    try:
+        data = json.loads(text)
+    except Exception:
+        m = re.search(r"\{.*\}", text, flags=re.S)
+        if not m:
+            raise HTTPException(status_code=500, detail="LLM returned non-JSON")
+        data = json.loads(m.group(0))
+
+    arts = data.get("articles")
+    if not isinstance(arts, list):
+        raise HTTPException(status_code=500, detail="LLM schema mismatch")
+
+    cleaned = []
+    for a in arts[:5]:
+        if not isinstance(a, dict):
+            continue
+        cleaned.append(a)
+    return cleaned
+
+
 # -----------------------------
 # Routes
 # -----------------------------
