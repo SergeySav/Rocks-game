@@ -68,6 +68,12 @@ const translations = {
     excerptEn: "Excerpt (EN)",
     providersStatus: "Статус источников",
     fetchedAt: "обновлено",
+    providerKeys: "Ключи провайдеров",
+    opinionApiKey: "Opinion API key",
+    saveKeys: "Сохранить ключи",
+    keysSaved: "Ключи сохранены",
+    needsKeyHint: "Для Opinion.trade нужен API key. Добавьте его в Админке.",
+    language: "Язык",
   },
   en: {
     brand: "Forecast Insight",
@@ -115,8 +121,181 @@ const translations = {
     excerptEn: "Excerpt (EN)",
     providersStatus: "Providers status",
     fetchedAt: "updated",
+    providerKeys: "Provider keys",
+    opinionApiKey: "Opinion API key",
+    saveKeys: "Save keys",
+    keysSaved: "Keys saved",
+    needsKeyHint: "Opinion.trade requires an API key. Add it in Admin.",
+    language: "Language",
+  },
+  fr: {
+    brand: "Forecast Insight",
+    tagline: "Système d’information et d’analyse basé sur les marchés de prédiction",
+    markets: "Marchés",
+    news: "Actualités",
+    analytics: "Analyses",
+    admin: "Admin",
+    login: "Connexion",
+    register: "Inscription",
+    logout: "Déconnexion",
+    trendingMarkets: "Marchés tendance",
+    latestNews: "Dernières actualités",
+    latestAnalytics: "Analyses récentes",
+    refreshMarkets: "Actualiser les marchés",
+    provider: "Plateforme",
+    search: "Recherche",
+    all: "Tout",
+    polymarket: "Polymarket",
+    kalshi: "Kalshi",
+    opinion: "Opinion.trade",
+    openOnSite: "Ouvrir sur la plateforme",
+    comments: "Commentaires",
+    writeComment: "Écrire un commentaire",
+    commentPlaceholder: "Votre commentaire…",
+    send: "Envoyer",
+    needLoginToComment: "Connectez-vous pour commenter.",
+    email: "Email",
+    password: "Mot de passe",
+    displayName: "Nom",
+    createAccount: "Créer un compte",
+    signIn: "Se connecter",
+    createPost: "Créer",
+    editPost: "Enregistrer",
+    deletePost: "Supprimer",
+    titleRu: "Titre (RU)",
+    titleEn: "Titre (EN)",
+    summaryRu: "Résumé (RU)",
+    summaryEn: "Résumé (EN)",
+    bodyRu: "Texte (RU, Markdown)",
+    bodyEn: "Texte (EN, Markdown)",
+    tags: "Tags (séparés par des virgules)",
+    sourceUrl: "URL source (optionnel)",
+    excerptRu: "Extrait (RU)",
+    excerptEn: "Extrait (EN)",
+    providersStatus: "Statut des sources",
+    fetchedAt: "mis à jour",
+    providerKeys: "Clés des fournisseurs",
+    opinionApiKey: "Clé API Opinion",
+    saveKeys: "Enregistrer les clés",
+    keysSaved: "Clés enregistrées",
+    needsKeyHint: "Opinion.trade nécessite une clé API. Ajoutez-la dans Admin.",
+    language: "Langue",
+  },
+  es: {
+    brand: "Forecast Insight",
+    tagline: "Sistema de información y análisis basado en mercados de predicción",
+    markets: "Mercados",
+    news: "Noticias",
+    analytics: "Análisis",
+    admin: "Admin",
+    login: "Iniciar sesión",
+    register: "Registrarse",
+    logout: "Cerrar sesión",
+    trendingMarkets: "Mercados en tendencia",
+    latestNews: "Últimas noticias",
+    latestAnalytics: "Análisis recientes",
+    refreshMarkets: "Actualizar mercados",
+    provider: "Proveedor",
+    search: "Buscar",
+    all: "Todos",
+    polymarket: "Polymarket",
+    kalshi: "Kalshi",
+    opinion: "Opinion.trade",
+    openOnSite: "Abrir en el proveedor",
+    comments: "Comentarios",
+    writeComment: "Escribir un comentario",
+    commentPlaceholder: "Tu comentario…",
+    send: "Enviar",
+    needLoginToComment: "Inicia sesión para comentar.",
+    email: "Email",
+    password: "Contraseña",
+    displayName: "Nombre",
+    createAccount: "Crear cuenta",
+    signIn: "Entrar",
+    createPost: "Crear",
+    editPost: "Guardar",
+    deletePost: "Eliminar",
+    titleRu: "Título (RU)",
+    titleEn: "Título (EN)",
+    summaryRu: "Resumen (RU)",
+    summaryEn: "Resumen (EN)",
+    bodyRu: "Texto (RU, Markdown)",
+    bodyEn: "Texto (EN, Markdown)",
+    tags: "Etiquetas (separadas por comas)",
+    sourceUrl: "URL de fuente (opcional)",
+    excerptRu: "Extracto (RU)",
+    excerptEn: "Extracto (EN)",
+    providersStatus: "Estado de proveedores",
+    fetchedAt: "actualizado",
+    providerKeys: "Claves de proveedor",
+    opinionApiKey: "API key de Opinion",
+    saveKeys: "Guardar claves",
+    keysSaved: "Claves guardadas",
+    needsKeyHint: "Opinion.trade requiere una API key. Añádela en Admin.",
+    language: "Idioma",
+  },
+  zh: {
+    brand: "Forecast Insight",
+    tagline: "基于预测市场的信息与分析系统",
+    markets: "市场",
+    news: "新闻",
+    analytics: "分析",
+    admin: "管理",
+    login: "登录",
+    register: "注册",
+    logout: "退出",
+    trendingMarkets: "热门市场",
+    latestNews: "最新新闻",
+    latestAnalytics: "最新分析",
+    refreshMarkets: "刷新市场",
+    provider: "来源",
+    search: "搜索",
+    all: "全部",
+    polymarket: "Polymarket",
+    kalshi: "Kalshi",
+    opinion: "Opinion.trade",
+    openOnSite: "在平台打开",
+    comments: "评论",
+    writeComment: "写评论",
+    commentPlaceholder: "你的评论…",
+    send: "发送",
+    needLoginToComment: "请先登录再评论。",
+    email: "邮箱",
+    password: "密码",
+    displayName: "昵称",
+    createAccount: "创建账号",
+    signIn: "登录",
+    createPost: "创建",
+    editPost: "保存",
+    deletePost: "删除",
+    titleRu: "标题 (RU)",
+    titleEn: "标题 (EN)",
+    summaryRu: "摘要 (RU)",
+    summaryEn: "摘要 (EN)",
+    bodyRu: "正文 (RU, Markdown)",
+    bodyEn: "正文 (EN, Markdown)",
+    tags: "标签（逗号分隔）",
+    sourceUrl: "来源链接（可选）",
+    excerptRu: "摘要 (RU)",
+    excerptEn: "摘要 (EN)",
+    providersStatus: "数据源状态",
+    fetchedAt: "更新时间",
+    providerKeys: "数据源密钥",
+    opinionApiKey: "Opinion API 密钥",
+    saveKeys: "保存密钥",
+    keysSaved: "密钥已保存",
+    needsKeyHint: "Opinion.trade 需要 API 密钥，请在管理页添加。",
+    language: "语言",
   },
 };
+
+const LANG_OPTIONS = [
+  { code: "ru", label: "RU" },
+  { code: "en", label: "EN" },
+  { code: "fr", label: "FR" },
+  { code: "es", label: "ES" },
+  { code: "zh", label: "中文" },
+];
 
 function useLang() {
   const [lang, setLang] = useState(() => localStorage.getItem("fi_lang") || "ru");
@@ -148,7 +327,7 @@ function useAuth() {
     try {
       const res = await authAxios.get(`${API}/auth/me`);
       setMe(res.data);
-    } catch (e) {
+    } catch {
       setMe(null);
     }
   };
@@ -178,11 +357,20 @@ function useAuth() {
   return { token, me, login, register, logout, authAxios, refreshMe };
 }
 
+function localizedField(lang, ruValue, enValue) {
+  // MVP: контент хранится в RU/EN. Для FR/ES/ZH показываем EN.
+  if (lang === "ru") return ruValue;
+  return enValue;
+}
+
 function Shell({ children, langState, auth }) {
   const { lang, setLang, t } = langState;
 
   return (
-    <div data-testid="app-shell" className="min-h-screen bg-[radial-gradient(80%_60%_at_20%_10%,rgba(120,119,198,0.18),transparent_60%),radial-gradient(60%_50%_at_90%_20%,rgba(34,211,238,0.12),transparent_55%),linear-gradient(180deg,hsl(var(--background))_0%,hsl(var(--background))_100%)]">
+    <div
+      data-testid="app-shell"
+      className="min-h-screen bg-[radial-gradient(80%_60%_at_20%_10%,rgba(120,119,198,0.18),transparent_60%),radial-gradient(60%_50%_at_90%_20%,rgba(34,211,238,0.12),transparent_55%),linear-gradient(180deg,hsl(var(--background))_0%,hsl(var(--background))_100%)]"
+    >
       <header className="sticky top-0 z-40 border-b bg-background/70 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
           <div className="flex items-center gap-3">
@@ -206,14 +394,41 @@ function Shell({ children, langState, auth }) {
           </nav>
 
           <div className="flex items-center gap-2">
-            <Button
-              data-testid="lang-toggle-button"
-              variant="secondary"
-              className="h-9 rounded-full"
-              onClick={() => setLang(lang === "ru" ? "en" : "ru")}
-            >
-              {lang === "ru" ? "RU" : "EN"}
-            </Button>
+            <div className="hidden items-center gap-2 md:flex">
+              <div data-testid="lang-label" className="text-xs text-muted-foreground">
+                {t.language}
+              </div>
+              <div className="flex items-center gap-1 rounded-full border bg-background/60 p-1">
+                {LANG_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.code}
+                    data-testid={`lang-option-${opt.code}`}
+                    onClick={() => setLang(opt.code)}
+                    className={`rounded-full px-3 py-1 text-xs transition-colors ${
+                      lang === opt.code ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="md:hidden">
+              <Button
+                data-testid="lang-toggle-button"
+                variant="secondary"
+                className="h-9 rounded-full"
+                onClick={() => {
+                  const idx = LANG_OPTIONS.findIndex((x) => x.code === lang);
+                  const next = LANG_OPTIONS[(idx + 1) % LANG_OPTIONS.length];
+                  setLang(next.code);
+                }}
+              >
+                {lang.toUpperCase()}
+              </Button>
+            </div>
+
             {auth.me ? (
               <div className="flex items-center gap-2">
                 <div data-testid="current-user-chip" className="hidden rounded-full border px-3 py-1 text-xs text-muted-foreground md:block">
@@ -314,17 +529,23 @@ function HomePage({ langState }) {
             <p data-testid="home-subtitle" className="mt-4 text-base md:text-lg text-muted-foreground">
               {lang === "ru"
                 ? "Рынки, новости и статьи — в одном месте. Мы собираем данные из популярных площадок и даём удобный обзор."
-                : "Markets, news and articles in one place. We aggregate data from major venues and make it easy to browse."}
+                : lang === "fr"
+                  ? "Marchés, actualités et analyses au même endroit. Nous regroupons les données des principales plateformes."
+                  : lang === "es"
+                    ? "Mercados, noticias y análisis en un solo lugar. Agregamos datos de las principales plataformas."
+                    : lang === "zh"
+                      ? "市场、新闻与分析一站式呈现。我们聚合主流平台的数据，便于浏览。"
+                      : "Markets, news and articles in one place. We aggregate data from major venues and make it easy to browse."}
             </p>
             <div className="mt-6 flex flex-wrap gap-2">
               <Badge data-testid="hero-badge-1" variant="secondary" className="rounded-full">
-                {lang === "ru" ? "Публичные данные" : "Public data"}
+                {lang === "ru" ? "Публичные данные" : lang === "fr" ? "Données publiques" : lang === "es" ? "Datos públicos" : lang === "zh" ? "公开数据" : "Public data"}
               </Badge>
               <Badge data-testid="hero-badge-2" variant="secondary" className="rounded-full">
-                {lang === "ru" ? "Кэш в базе" : "DB cache"}
+                {lang === "ru" ? "Кэш в базе" : lang === "fr" ? "Cache en base" : lang === "es" ? "Caché en BD" : lang === "zh" ? "数据库缓存" : "DB cache"}
               </Badge>
               <Badge data-testid="hero-badge-3" variant="secondary" className="rounded-full">
-                {lang === "ru" ? "Комментарии" : "Comments"}
+                {lang === "ru" ? "Комментарии" : lang === "fr" ? "Commentaires" : lang === "es" ? "Comentarios" : lang === "zh" ? "评论" : "Comments"}
               </Badge>
             </div>
           </div>
@@ -335,16 +556,23 @@ function HomePage({ langState }) {
             <CardHeader>
               <CardTitle data-testid="providers-status-title">{t.providersStatus}</CardTitle>
               <CardDescription data-testid="providers-status-subtitle">
-                {lang === "ru" ? "Что доступно прямо сейчас" : "What's available right now"}
+                {lang === "ru" ? "Что доступно прямо сейчас" : lang === "fr" ? "Disponibilité actuelle" : lang === "es" ? "Disponibilidad actual" : lang === "zh" ? "当前可用情况" : "What's available right now"}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-2">
               {providers ? (
-                <div data-testid="providers-status-list" className="space-y-2 text-sm">
-                  <StatusRow name={t.polymarket} value={providers.polymarket} testid="provider-status-polymarket" />
-                  <StatusRow name={t.kalshi} value={providers.kalshi} testid="provider-status-kalshi" />
-                  <StatusRow name={t.opinion} value={providers.opinion} testid="provider-status-opinion" />
-                </div>
+                <>
+                  <div data-testid="providers-status-list" className="space-y-2 text-sm">
+                    <StatusRow name={t.polymarket} value={providers.polymarket} testid="provider-status-polymarket" />
+                    <StatusRow name={t.kalshi} value={providers.kalshi} testid="provider-status-kalshi" />
+                    <StatusRow name={t.opinion} value={providers.opinion} testid="provider-status-opinion" />
+                  </div>
+                  {providers.opinion === "needs_apikey" ? (
+                    <div data-testid="providers-needs-key-hint" className="mt-3 text-sm text-muted-foreground">
+                      {t.needsKeyHint}
+                    </div>
+                  ) : null}
+                </>
               ) : (
                 <div data-testid="providers-status-loading" className="text-sm text-muted-foreground">
                   Loading…
@@ -362,7 +590,7 @@ function HomePage({ langState }) {
               {t.trendingMarkets}
             </h2>
             <NavLink data-testid="home-markets-more-link" to="/markets" className="text-sm text-muted-foreground hover:text-foreground">
-              {lang === "ru" ? "Все рынки →" : "All markets →"}
+              {lang === "ru" ? "Все рынки →" : lang === "fr" ? "Tous les marchés →" : lang === "es" ? "Todos los mercados →" : lang === "zh" ? "全部市场 →" : "All markets →"}
             </NavLink>
           </div>
 
@@ -382,8 +610,8 @@ function HomePage({ langState }) {
               <SmallPostCard
                 key={n.id}
                 href={`/news/${n.id}`}
-                title={lang === "ru" ? n.title_ru : n.title_en}
-                subtitle={lang === "ru" ? n.summary_ru : n.summary_en}
+                title={localizedField(lang, n.title_ru, n.title_en)}
+                subtitle={localizedField(lang, n.summary_ru, n.summary_en)}
                 testidPrefix={`home-news-${n.id}`}
               />
             ))}
@@ -399,8 +627,8 @@ function HomePage({ langState }) {
               <SmallPostCard
                 key={a.id}
                 href={`/analytics/${a.id}`}
-                title={lang === "ru" ? a.title_ru : a.title_en}
-                subtitle={lang === "ru" ? a.excerpt_ru : a.excerpt_en}
+                title={localizedField(lang, a.title_ru, a.title_en)}
+                subtitle={localizedField(lang, a.excerpt_ru, a.excerpt_en)}
                 testidPrefix={`home-article-${a.id}`}
               />
             ))}
@@ -516,7 +744,7 @@ function MarketsPage({ langState }) {
         </div>
 
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               data-testid="provider-all-button"
               variant={provider === "all" ? "default" : "secondary"}
@@ -633,9 +861,7 @@ function MarketDetailPage({ langState, auth }) {
       <Card className="rounded-2xl bg-card/70">
         <CardHeader>
           <CardTitle data-testid="market-detail-title">{market.title}</CardTitle>
-          <CardDescription data-testid="market-detail-provider">
-            {market.provider}
-          </CardDescription>
+          <CardDescription data-testid="market-detail-provider">{market.provider}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex flex-wrap gap-2">
@@ -701,8 +927,8 @@ function NewsListPage({ langState }) {
           <SmallPostCard
             key={n.id}
             href={`/news/${n.id}`}
-            title={lang === "ru" ? n.title_ru : n.title_en}
-            subtitle={lang === "ru" ? n.summary_ru : n.summary_en}
+            title={localizedField(lang, n.title_ru, n.title_en)}
+            subtitle={localizedField(lang, n.summary_ru, n.summary_en)}
             testidPrefix={`news-${n.id}`}
           />
         ))}
@@ -762,14 +988,16 @@ function NewsDetailPage({ langState, auth }) {
     <div data-testid="news-detail-page" className="space-y-6">
       <Card className="rounded-2xl bg-card/70">
         <CardHeader>
-          <CardTitle data-testid="news-detail-title">{lang === "ru" ? item.title_ru : item.title_en}</CardTitle>
+          <CardTitle data-testid="news-detail-title">{localizedField(lang, item.title_ru, item.title_en)}</CardTitle>
           <CardDescription data-testid="news-detail-meta">
             {new Date(item.published_at).toLocaleString()} {item.source_url ? `• ${item.source_url}` : ""}
           </CardDescription>
         </CardHeader>
         <CardContent>
           <div data-testid="news-detail-body" className="prose prose-zinc max-w-none dark:prose-invert">
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>{lang === "ru" ? item.body_ru : item.body_en}</ReactMarkdown>
+            <ReactMarkdown remarkPlugins={[remarkGfm]}>
+              {localizedField(lang, item.body_ru, item.body_en)}
+            </ReactMarkdown>
           </div>
         </CardContent>
       </Card>
@@ -813,8 +1041,8 @@ function AnalyticsListPage({ langState }) {
           <SmallPostCard
             key={a.id}
             href={`/analytics/${a.id}`}
-            title={lang === "ru" ? a.title_ru : a.title_en}
-            subtitle={lang === "ru" ? a.excerpt_ru : a.excerpt_en}
+            title={localizedField(lang, a.title_ru, a.title_en)}
+            subtitle={localizedField(lang, a.excerpt_ru, a.excerpt_en)}
             testidPrefix={`analytics-${a.id}`}
           />
         ))}
@@ -874,12 +1102,14 @@ function AnalyticsDetailPage({ langState, auth }) {
     <div data-testid="analytics-detail-page" className="space-y-6">
       <Card className="rounded-2xl bg-card/70">
         <CardHeader>
-          <CardTitle data-testid="analytics-detail-title">{lang === "ru" ? item.title_ru : item.title_en}</CardTitle>
+          <CardTitle data-testid="analytics-detail-title">{localizedField(lang, item.title_ru, item.title_en)}</CardTitle>
           <CardDescription data-testid="analytics-detail-meta">{new Date(item.published_at).toLocaleString()}</CardDescription>
         </CardHeader>
         <CardContent>
           <div data-testid="analytics-detail-body" className="prose prose-zinc max-w-none dark:prose-invert">
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>{lang === "ru" ? item.body_ru : item.body_en}</ReactMarkdown>
+            <ReactMarkdown remarkPlugins={[remarkGfm]}>
+              {localizedField(lang, item.body_ru, item.body_en)}
+            </ReactMarkdown>
           </div>
         </CardContent>
       </Card>
@@ -1085,6 +1315,8 @@ function AdminPage({ langState, auth }) {
     tags: "",
   });
   const [refreshing, setRefreshing] = useState(false);
+  const [providerKeys, setProviderKeys] = useState({ opinion_apikey_set: false });
+  const [opinionKeyInput, setOpinionKeyInput] = useState("");
 
   const loadList = async () => {
     try {
@@ -1095,10 +1327,24 @@ function AdminPage({ langState, auth }) {
     }
   };
 
+  const loadKeys = async () => {
+    try {
+      const res = await auth.authAxios.get(`${API}/admin/provider-keys`);
+      setProviderKeys(res.data);
+    } catch {
+      // ignore
+    }
+  };
+
   useEffect(() => {
     loadList();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode]);
+
+  useEffect(() => {
+    loadKeys();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auth.me?.is_admin]);
 
   const selectItem = (item) => {
     setSelectedId(item.id);
@@ -1205,6 +1451,19 @@ function AdminPage({ langState, auth }) {
     }
   };
 
+  const saveProviderKeys = async () => {
+    try {
+      const res = await auth.authAxios.put(`${API}/admin/provider-keys`, {
+        opinion_apikey: opinionKeyInput,
+      });
+      setProviderKeys(res.data);
+      setOpinionKeyInput("");
+      toast({ title: t.keysSaved });
+    } catch (e) {
+      toast({ title: "Error", description: String(e?.response?.data?.detail || e?.message || e) });
+    }
+  };
+
   return (
     <div data-testid="admin-page" className="space-y-5">
       <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
@@ -1225,6 +1484,27 @@ function AdminPage({ langState, auth }) {
           {t.refreshMarkets}
         </Button>
       </div>
+
+      <Card className="rounded-2xl bg-card/70">
+        <CardHeader>
+          <CardTitle data-testid="admin-provider-keys-title">{t.providerKeys}</CardTitle>
+          <CardDescription data-testid="admin-provider-keys-subtitle">
+            {providerKeys.opinion_apikey_set ? "Opinion API key: set" : "Opinion API key: not set"}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-2 md:flex-row md:items-center">
+          <Input
+            data-testid="admin-opinion-apikey-input"
+            value={opinionKeyInput}
+            onChange={(e) => setOpinionKeyInput(e.target.value)}
+            placeholder={t.opinionApiKey}
+            className="h-10 rounded-full"
+          />
+          <Button data-testid="admin-save-provider-keys-button" className="h-10 rounded-full" onClick={saveProviderKeys}>
+            {t.saveKeys}
+          </Button>
+        </CardContent>
+      </Card>
 
       <Tabs value={mode} onValueChange={setMode} className="w-full">
         <TabsList data-testid="admin-tabs-list" className="grid w-full grid-cols-2 rounded-full">
@@ -1278,9 +1558,7 @@ function AdminEditor({ mode, langState, list, selectedId, form, setForm, onSelec
         <Card className="rounded-2xl bg-card/70">
           <CardHeader>
             <CardTitle data-testid="admin-list-title">{isNews ? t.news : t.analytics}</CardTitle>
-            <CardDescription data-testid="admin-list-subtitle">
-              {selectedId ? (isNews ? "Editing" : "Editing") : "Create new"}
-            </CardDescription>
+            <CardDescription data-testid="admin-list-subtitle">{selectedId ? "Editing" : "Create new"}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-2">
             <div data-testid="admin-list" className="max-h-[520px] space-y-2 overflow-auto pr-1">
@@ -1300,7 +1578,7 @@ function AdminEditor({ mode, langState, list, selectedId, form, setForm, onSelec
             </div>
             <div className="flex gap-2 pt-2">
               <Button data-testid="admin-clear-button" variant="secondary" className="h-10 flex-1 rounded-full" onClick={onClear}>
-                {isNews ? "New" : "New"}
+                New
               </Button>
               <Button data-testid="admin-delete-button" variant="destructive" className="h-10 flex-1 rounded-full" onClick={onDelete}>
                 {t.deletePost}

@@ -76,9 +76,39 @@ async def get_or_create_setting(key: str, default_value: str) -> str:
     return default_value
 
 
+async def set_setting(key: str, value: str) -> None:
+    await db.settings.update_one(
+        {"key": key},
+        {
+            "$set": {
+                "key": key,
+                "value": value,
+                "updated_at": to_iso(now_utc()),
+            },
+            "$setOnInsert": {"created_at": to_iso(now_utc())},
+        },
+        upsert=True,
+    )
+
+
+async def get_setting(key: str) -> Optional[str]:
+    existing = await db.settings.find_one({"key": key}, {"_id": 0})
+    if not existing:
+        return None
+    return str(existing.get("value")) if existing.get("value") is not None else None
+
+
 async def get_jwt_secret() -> str:
     # Persisted secret (no need to edit .env)
     return await get_or_create_setting("jwt_secret", str(uuid.uuid4()))
+
+
+async def get_opinion_apikey() -> Optional[str]:
+    v = await get_setting("provider_opinion_apikey")
+    if not v:
+        return None
+    v = v.strip()
+    return v if v else None
 
 
 def create_access_token(*, subject: str, secret: str, expires_minutes: int = 60 * 24 * 14) -> str:
@@ -121,6 +151,15 @@ def safe_text(s: Optional[str], max_len: int = 4000) -> Optional[str]:
     if len(s2) > max_len:
         return s2[: max_len - 3] + "..."
     return s2
+
+
+def _to_float(v: Any) -> Optional[float]:
+    if v is None:
+        return None
+    try:
+        return float(v)
+    except Exception:
+        return None
 
 
 # -----------------------------
@@ -262,8 +301,16 @@ class ProvidersStatus(BaseModel):
     opinion: str
 
 
+class ProviderKeysOut(BaseModel):
+    opinion_apikey_set: bool
+
+
+class ProviderKeysIn(BaseModel):
+    opinion_apikey: Optional[str] = None
+
+
 # -----------------------------
-# Seed
+# Startup
 # -----------------------------
 
 
@@ -323,7 +370,7 @@ async def startup_event():
 
 
 # -----------------------------
-# Importers
+# Provider Importers
 # -----------------------------
 
 
@@ -338,12 +385,13 @@ def _requests_get(url: str, *, timeout: int = 20, headers: Optional[Dict[str, st
     return resp
 
 
-def fetch_polymarket_markets(limit: int = 30) -> List[Dict[str, Any]]:
-    # Gamma API (public)
-    url = f"https://gamma-api.polymarket.com/markets?limit={limit}&offset=0"
-    resp = _requests_get(url, timeout=20)
+def fetch_polymarket_markets(limit: int = 75, offset: int = 0) -> List[Dict[str, Any]]:
+    # User-specified endpoint
+    url = f"https://gamma-api.polymarket.com/markets?closed=false&limit={limit}&offset={offset}"
+    resp = _requests_get(url, timeout=25)
     resp.raise_for_status()
     data = resp.json()
+
     markets: List[Dict[str, Any]] = []
     for m in data:
         title = m.get("question") or m.get("title") or "(untitled)"
@@ -351,6 +399,13 @@ def fetch_polymarket_markets(limit: int = 30) -> List[Dict[str, Any]]:
         market_url = m.get("url")
         if not market_url and slug:
             market_url = f"https://polymarket.com/market/{slug}"
+
+        yes_price = None
+        no_price = None
+        if isinstance(m.get("outcomePrices"), list) and len(m.get("outcomePrices")) >= 2:
+            yes_price = _to_float(m.get("outcomePrices")[0])
+            no_price = _to_float(m.get("outcomePrices")[1])
+
         market = {
             "provider": "polymarket",
             "external_id": str(m.get("id") or m.get("conditionId") or slug or ""),
@@ -358,36 +413,104 @@ def fetch_polymarket_markets(limit: int = 30) -> List[Dict[str, Any]]:
             "slug": slug,
             "url": market_url or "https://polymarket.com",
             "category": safe_text(m.get("category"), 80),
-            "yes_price": _to_float(m.get("outcomePrices", [None, None])[0] if isinstance(m.get("outcomePrices"), list) else m.get("yesPrice")),
-            "no_price": _to_float(m.get("outcomePrices", [None, None])[1] if isinstance(m.get("outcomePrices"), list) else m.get("noPrice")),
+            "yes_price": yes_price,
+            "no_price": no_price,
             "volume_24h": _to_float(m.get("volume24hr") or m.get("volume24h")),
             "liquidity": _to_float(m.get("liquidity")),
             "status": "active" if m.get("active") else ("closed" if m.get("closed") else "unknown"),
             "raw": m,
         }
-        markets.append(market)
+        if market["external_id"]:
+            markets.append(market)
+
     return markets
 
 
-def _to_float(v: Any) -> Optional[float]:
-    if v is None:
-        return None
-    try:
-        return float(v)
-    except Exception:
-        return None
+def fetch_kalshi_events(limit: int = 75) -> List[Dict[str, Any]]:
+    # User-specified public endpoint
+    url = f"https://api.elections.kalshi.com/trade-api/v2/events?limit={min(limit, 200)}"
+    resp = _requests_get(url, timeout=25)
+    resp.raise_for_status()
+    data = resp.json()
+
+    events = data.get("events") or []
+    out: List[Dict[str, Any]] = []
+    for ev in events:
+        event_ticker = ev.get("event_ticker")
+        title = ev.get("title") or "(untitled)"
+        if not event_ticker:
+            continue
+
+        # Best-effort public URL
+        url_guess = f"https://kalshi.com/markets/{event_ticker}"
+        out.append(
+            {
+                "provider": "kalshi",
+                "external_id": str(event_ticker),
+                "title": safe_text(title, 260) or "(untitled)",
+                "slug": str(event_ticker),
+                "url": url_guess,
+                "category": safe_text(ev.get("category"), 80),
+                "yes_price": None,
+                "no_price": None,
+                "volume_24h": None,
+                "liquidity": None,
+                "status": "unknown",
+                "raw": ev,
+            }
+        )
+
+    return out
 
 
-def parse_kalshi_markets(limit: int = 15) -> List[Dict[str, Any]]:
-    # Fallback parser: public website HTML.
-    # If Kalshi blocks or changes, we return empty list.
+def fetch_opinion_markets(limit: int = 20, page: int = 1, apikey: str = "") -> List[Dict[str, Any]]:
+    # User-specified OpenAPI endpoint (header auth)
+    url = f"https://openapi.opinion.trade/openapi/market?page={page}&limit={min(limit, 20)}"
+    resp = _requests_get(url, timeout=25, headers={"apikey": apikey})
+    resp.raise_for_status()
+    data = resp.json()
+
+    result = data.get("result") or {}
+    items = result.get("list") or []
+
+    out: List[Dict[str, Any]] = []
+    for m in items:
+        market_id = m.get("marketId")
+        title = m.get("marketTitle") or "(untitled)"
+        if market_id is None:
+            continue
+        url_guess = f"https://opinion.trade/market/{market_id}"
+        status = m.get("statusEnum") or str(m.get("status") or "unknown")
+
+        out.append(
+            {
+                "provider": "opinion",
+                "external_id": str(market_id),
+                "title": safe_text(title, 260) or "(untitled)",
+                "slug": str(market_id),
+                "url": url_guess,
+                "category": None,
+                "yes_price": None,
+                "no_price": None,
+                "volume_24h": None,
+                "liquidity": None,
+                "status": safe_text(status, 40) or "unknown",
+                "raw": m,
+            }
+        )
+
+    return out
+
+
+# Backwards-compatible parser fallbacks (kept for resilience)
+
+def parse_kalshi_markets_fallback(limit: int = 15) -> List[Dict[str, Any]]:
     url = "https://kalshi.com/markets"
     resp = _requests_get(url, timeout=20)
     if resp.status_code != 200:
         return []
 
     soup = BeautifulSoup(resp.text, "lxml")
-    # Try to extract titles/links from anchors containing '/markets/'
     anchors = soup.select('a[href*="/markets/"]')
     seen = set()
     out: List[Dict[str, Any]] = []
@@ -406,51 +529,6 @@ def parse_kalshi_markets(limit: int = 15) -> List[Dict[str, Any]]:
         out.append(
             {
                 "provider": "kalshi",
-                "external_id": external_id,
-                "title": safe_text(text, 260) or "(untitled)",
-                "slug": external_id,
-                "url": full_url,
-                "category": None,
-                "yes_price": None,
-                "no_price": None,
-                "volume_24h": None,
-                "liquidity": None,
-                "status": "unknown",
-                "raw": {"href": href, "text": text},
-            }
-        )
-        if len(out) >= limit:
-            break
-    return out
-
-
-def parse_opinion_markets(limit: int = 15) -> List[Dict[str, Any]]:
-    # Fallback parser: public website.
-    url = "https://opinion.trade/markets"
-    resp = _requests_get(url, timeout=20)
-    if resp.status_code != 200:
-        return []
-
-    # Heuristic: look for market cards with links
-    soup = BeautifulSoup(resp.text, "lxml")
-    anchors = soup.select('a[href*="/market/"]')
-    seen = set()
-    out: List[Dict[str, Any]] = []
-    for a in anchors:
-        href = a.get("href")
-        if not href:
-            continue
-        if href in seen:
-            continue
-        seen.add(href)
-        text = " ".join(a.get_text(" ").split())
-        if not text or len(text) < 8:
-            continue
-        full_url = href if href.startswith("http") else f"https://opinion.trade{href}"
-        external_id = href.strip("/").split("/")[-1]
-        out.append(
-            {
-                "provider": "opinion",
                 "external_id": external_id,
                 "title": safe_text(text, 260) or "(untitled)",
                 "slug": external_id,
@@ -513,14 +591,40 @@ async def upsert_markets(markets: List[Dict[str, Any]]) -> int:
     return updated
 
 
-def provider_status_for(provider: str) -> str:
-    if provider == "polymarket":
-        return "ok"
-    if provider == "kalshi":
-        return "parsing_fallback (token later)"
-    if provider == "opinion":
-        return "parsing_fallback (api key later)"
-    return "unknown"
+async def compute_provider_status() -> ProvidersStatus:
+    # Best-effort connectivity checks. Keep fast.
+    polymarket = "ok"
+    kalshi = "ok"
+
+    try:
+        r = _requests_get("https://gamma-api.polymarket.com/markets?limit=1&offset=0", timeout=10)
+        if r.status_code != 200:
+            polymarket = f"error ({r.status_code})"
+    except Exception as e:
+        polymarket = f"error ({type(e).__name__})"
+
+    try:
+        r = _requests_get("https://api.elections.kalshi.com/trade-api/v2/events?limit=1", timeout=10)
+        if r.status_code != 200:
+            kalshi = f"error ({r.status_code})"
+    except Exception as e:
+        kalshi = f"error ({type(e).__name__})"
+
+    opinion_key = await get_opinion_apikey()
+    if not opinion_key:
+        opinion = "needs_apikey"
+    else:
+        try:
+            r = _requests_get(
+                "https://openapi.opinion.trade/openapi/market?page=1&limit=1",
+                timeout=10,
+                headers={"apikey": opinion_key},
+            )
+            opinion = "ok" if r.status_code == 200 else f"error ({r.status_code})"
+        except Exception as e:
+            opinion = f"error ({type(e).__name__})"
+
+    return ProvidersStatus(polymarket=polymarket, kalshi=kalshi, opinion=opinion)
 
 
 # -----------------------------
@@ -597,11 +701,24 @@ async def me(user: Dict[str, Any] = Depends(get_current_user)):
 # Providers
 @api_router.get("/providers/status", response_model=ProvidersStatus)
 async def providers_status():
-    return ProvidersStatus(
-        polymarket=provider_status_for("polymarket"),
-        kalshi=provider_status_for("kalshi"),
-        opinion=provider_status_for("opinion"),
-    )
+    return await compute_provider_status()
+
+
+@api_router.get("/admin/provider-keys", response_model=ProviderKeysOut)
+async def provider_keys(_: Dict[str, Any] = Depends(require_admin)):
+    return ProviderKeysOut(opinion_apikey_set=bool(await get_opinion_apikey()))
+
+
+@api_router.put("/admin/provider-keys", response_model=ProviderKeysOut)
+async def update_provider_keys(payload: ProviderKeysIn, _: Dict[str, Any] = Depends(require_admin)):
+    if payload.opinion_apikey is not None:
+        val = payload.opinion_apikey.strip()
+        if val:
+            await set_setting("provider_opinion_apikey", val)
+        else:
+            await set_setting("provider_opinion_apikey", "")
+
+    return ProviderKeysOut(opinion_apikey_set=bool(await get_opinion_apikey()))
 
 
 # Markets
@@ -621,11 +738,9 @@ async def list_markets(
     cursor = db.markets.find(query, {"_id": 0}).sort([("fetched_at", -1)]).skip(offset).limit(min(limit, 100))
     items = await cursor.to_list(length=min(limit, 100))
 
-    # ISO -> datetime
     for it in items:
-        for k in ("fetched_at",):
-            if isinstance(it.get(k), str):
-                it[k] = datetime.fromisoformat(it[k])
+        if isinstance(it.get("fetched_at"), str):
+            it["fetched_at"] = datetime.fromisoformat(it["fetched_at"])
 
     return [
         MarketOut(
@@ -667,14 +782,20 @@ async def refresh_markets(payload: RefreshIn, _: Dict[str, Any] = Depends(requir
     total = 0
     errors: Dict[str, str] = {}
 
+    opinion_key = await get_opinion_apikey()
+
     for p in providers:
         try:
             if p == "polymarket":
-                markets = fetch_polymarket_markets(limit=40)
+                markets = fetch_polymarket_markets(limit=75, offset=0)
             elif p == "kalshi":
-                markets = parse_kalshi_markets(limit=25)
+                markets = fetch_kalshi_events(limit=75)
+                if not markets:
+                    markets = parse_kalshi_markets_fallback(limit=25)
             elif p == "opinion":
-                markets = parse_opinion_markets(limit=25)
+                if not opinion_key:
+                    raise Exception("Opinion apikey not set. Set it in Admin → Provider keys.")
+                markets = fetch_opinion_markets(limit=20, page=1, apikey=opinion_key)
             else:
                 markets = []
 
