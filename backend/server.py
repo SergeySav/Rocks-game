@@ -446,8 +446,15 @@ async def startup_event():
 
 
 def fetch_polymarket_markets(limit: int = 75, offset: int = 0) -> List[Dict[str, Any]]:
-    """Fetch markets from Polymarket events API with correct URLs."""
-    # Use events API to get correct slugs for URLs
+    """Fetch markets from Polymarket events API with correct URLs.
+    
+    IMPORTANT: Polymarket has two levels:
+    - Event (parent): e.g. "Super Bowl Champion 2026" with slug "super-bowl-champion-2026-731"
+    - Market (child): e.g. "Will the LA Rams win Super Bowl 2026?" with its own slug
+    
+    The correct URL format is always: https://polymarket.com/event/{EVENT_SLUG}
+    NOT the individual market slug!
+    """
     url = f"https://gamma-api.polymarket.com/events?closed=false&limit={limit}&offset={offset}"
     resp = _requests_get(url, timeout=25)
     resp.raise_for_status()
@@ -455,22 +462,47 @@ def fetch_polymarket_markets(limit: int = 75, offset: int = 0) -> List[Dict[str,
 
     markets: List[Dict[str, Any]] = []
     for ev in events:
+        # CRITICAL: Use the EVENT slug, not individual market slug
         event_slug = ev.get("slug")
+        event_id = str(ev.get("id") or "")
         event_title = ev.get("title") or "(untitled)"
         
-        # Correct Polymarket URL format using event slug
+        # Correct Polymarket URL format using EVENT slug (not market slug)
         market_url = f"https://polymarket.com/event/{event_slug}" if event_slug else "https://polymarket.com"
         
-        # Get price from the first market in the event
+        # Skip inactive events
+        if not ev.get("active", True):
+            continue
+        
+        # Get aggregated data from event level
         ev_markets = ev.get("markets") or []
+        
+        # Calculate total volume and liquidity at event level
+        total_volume_24h = _to_float(ev.get("volume24hr"))
+        total_liquidity = _to_float(ev.get("liquidity"))
+        
+        # For yes/no price, use the first active market's prices
         yes_price = None
         no_price = None
-        volume_24h = None
-        liquidity = None
         
-        if ev_markets:
+        for m in ev_markets:
+            if m.get("active") and not m.get("closed"):
+                outcome_prices = m.get("outcomePrices")
+                if isinstance(outcome_prices, str):
+                    try:
+                        import json
+                        outcome_prices = json.loads(outcome_prices)
+                    except Exception:
+                        outcome_prices = None
+                
+                if isinstance(outcome_prices, list) and len(outcome_prices) >= 2:
+                    yes_price = _to_float(outcome_prices[0])
+                    no_price = _to_float(outcome_prices[1])
+                    break
+        
+        # If no active market found, try first market
+        if yes_price is None and ev_markets:
             first_market = ev_markets[0]
-            # outcomePrices can be a JSON string or a list
             outcome_prices = first_market.get("outcomePrices")
             if isinstance(outcome_prices, str):
                 try:
@@ -482,25 +514,19 @@ def fetch_polymarket_markets(limit: int = 75, offset: int = 0) -> List[Dict[str,
             if isinstance(outcome_prices, list) and len(outcome_prices) >= 2:
                 yes_price = _to_float(outcome_prices[0])
                 no_price = _to_float(outcome_prices[1])
-            
-            volume_24h = _to_float(first_market.get("volume24hr") or first_market.get("volume24h"))
-            liquidity = _to_float(first_market.get("liquidity"))
 
-        # Include active events
-        if not ev.get("active", True):
-            continue
-
+        # Create one market entry per EVENT (not per individual market)
         market = {
             "provider": "polymarket",
-            "external_id": str(ev.get("id") or event_slug or ""),
+            "external_id": event_id,  # Use event ID as unique identifier
             "title": safe_text(event_title, 260) or "(untitled)",
-            "slug": event_slug,
+            "slug": event_slug,  # EVENT slug for URL
             "url": market_url,
             "category": safe_text(ev.get("category"), 80),
             "yes_price": yes_price,
             "no_price": no_price,
-            "volume_24h": volume_24h,
-            "liquidity": liquidity,
+            "volume_24h": total_volume_24h,
+            "liquidity": total_liquidity,
             "status": "active" if ev.get("active") else ("closed" if ev.get("closed") else "unknown"),
             "raw": ev,
         }
