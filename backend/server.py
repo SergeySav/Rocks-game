@@ -1766,6 +1766,7 @@ async def list_markets(
     limit: int = 50,
     offset: int = 0,
     lang: str = "en",
+    interleave: bool = True,  # Interleave providers when no specific provider selected
 ):
     # Filter: only active/open markets with price
     query: Dict[str, Any] = {
@@ -1781,14 +1782,43 @@ async def list_markets(
             {"title_ru": {"$regex": re.escape(q), "$options": "i"}},
         ]
 
-    # Sort by liquidity and volume descending (trending/popular first)
-    cursor = (
-        db.markets.find(query, {"_id": 0})
-        .sort([("liquidity", -1), ("volume_24h", -1), ("fetched_at", -1)])
-        .skip(offset)
-        .limit(min(limit, 100))
-    )
-    items = await cursor.to_list(length=min(limit, 100))
+    # If no provider specified and interleave=True, get interleaved results
+    if not provider and interleave and not q:
+        providers_list = ["polymarket", "kalshi", "opinion", "manifold", "futuur"]
+        provider_markets = {}
+        
+        for prov in providers_list:
+            prov_query = {**query, "provider": prov}
+            cursor = (
+                db.markets.find(prov_query, {"_id": 0})
+                .sort([("liquidity", -1), ("volume_24h", -1)])
+                .limit(limit)
+            )
+            provider_markets[prov] = await cursor.to_list(length=limit)
+        
+        # Interleave markets (round-robin across providers)
+        items = []
+        max_rounds = limit
+        for round_idx in range(max_rounds):
+            for prov in providers_list:
+                if round_idx < len(provider_markets.get(prov, [])):
+                    items.append(provider_markets[prov][round_idx])
+                    if len(items) >= limit:
+                        break
+            if len(items) >= limit:
+                break
+        
+        # Apply offset
+        items = items[offset:offset + limit]
+    else:
+        # Sort by liquidity and volume descending (trending/popular first)
+        cursor = (
+            db.markets.find(query, {"_id": 0})
+            .sort([("liquidity", -1), ("volume_24h", -1), ("fetched_at", -1)])
+            .skip(offset)
+            .limit(min(limit, 100))
+        )
+        items = await cursor.to_list(length=min(limit, 100))
 
     for it in items:
         if isinstance(it.get("fetched_at"), str):
