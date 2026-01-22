@@ -309,8 +309,8 @@ self.__SERVER_FILES_MANIFEST={
       "fallback": []
     }
   },
-  "appDir": "/app/frontend-next",
-  "relativeAppDir": "frontend-next",
+  "appDir": "/app/frontend",
+  "relativeAppDir": "frontend",
   "files": [
     ".next/routes-manifest.json",
     ".next/server/pages-manifest.json",

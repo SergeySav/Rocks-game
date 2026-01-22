@@ -1,3 +1,0 @@
-:HL["/_next/static/chunks/340b57a3629fbfbb.css","style"]
-:HL["https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap","style"]
-0:{"buildId":"EFMew-8LTbegMffI5FRyx","tree":{"name":"","paramType":null,"paramKey":"","hasRuntimePrefetch":false,"slots":{"children":{"name":"markets","paramType":null,"paramKey":"markets","hasRuntimePrefetch":false,"slots":{"children":{"name":"id","paramType":"d","paramKey":"c5d253fb-0b7f-4999-81df-a4c5c15eda04","hasRuntimePrefetch":false,"slots":{"children":{"name":"__PAGE__","paramType":null,"paramKey":"__PAGE__","hasRuntimePrefetch":false,"slots":null,"isRootLayout":false}},"isRootLayout":false}},"isRootLayout":false}},"isRootLayout":true},"staleTime":300}
