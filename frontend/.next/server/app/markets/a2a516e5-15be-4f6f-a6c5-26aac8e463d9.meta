@@ -1,16 +1,1 @@
-{
-  "headers": {
-    "x-nextjs-stale-time": "300",
-    "x-nextjs-prerender": "1",
-    "x-next-cache-tags": "_N_T_/layout,_N_T_/markets/layout,_N_T_/markets/[id]/layout,_N_T_/markets/[id]/page,_N_T_/markets/a2a516e5-15be-4f6f-a6c5-26aac8e463d9"
-  },
-  "segmentPaths": [
-    "/_tree",
-    "/_full",
-    "/markets/$d$id/__PAGE__",
-    "/markets/$d$id",
-    "/markets",
-    "/_index",
-    "/_head"
-  ]
-}
+{"headers":{"x-nextjs-stale-time":"300","x-next-cache-tags":"_N_T_/layout,_N_T_/markets/layout,_N_T_/markets/[id]/layout,_N_T_/markets/[id]/page,_N_T_/markets/a2a516e5-15be-4f6f-a6c5-26aac8e463d9"},"segmentPaths":["/_tree","/_full","/markets/$d$id/__PAGE__","/markets/$d$id","/markets","/_index","/_head"]}
