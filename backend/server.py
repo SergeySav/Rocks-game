@@ -233,6 +233,32 @@ class MarketOut(BaseModel):
     liquidity: Optional[float] = None
     status: str
     fetched_at: datetime
+    is_featured: Optional[bool] = False
+
+
+class MarketCreateIn(BaseModel):
+    """Model for creating a market manually."""
+    provider: Provider
+    title: str
+    title_ru: Optional[str] = None
+    title_en: Optional[str] = None
+    url: str
+    yes_price: Optional[float] = None
+    no_price: Optional[float] = None
+    status: str = "active"
+    is_featured: bool = False
+
+
+class MarketUpdateIn(BaseModel):
+    """Model for updating a market."""
+    title: Optional[str] = None
+    title_ru: Optional[str] = None
+    title_en: Optional[str] = None
+    url: Optional[str] = None
+    yes_price: Optional[float] = None
+    no_price: Optional[float] = None
+    status: Optional[str] = None
+    is_featured: Optional[bool] = None
 
 
 class NewsIn(BaseModel):
