@@ -1835,12 +1835,15 @@ function AdminPage({ langState, auth }) {
       </Card>
 
       <Tabs value={mode} onValueChange={setMode} className="w-full">
-        <TabsList data-testid="admin-tabs-list" className="grid w-full grid-cols-2 rounded-full">
+        <TabsList data-testid="admin-tabs-list" className="grid w-full grid-cols-3 rounded-full">
           <TabsTrigger data-testid="admin-tab-news" value="news" className="rounded-full">
             {t.news}
           </TabsTrigger>
           <TabsTrigger data-testid="admin-tab-articles" value="articles" className="rounded-full">
             {t.analytics}
+          </TabsTrigger>
+          <TabsTrigger data-testid="admin-tab-markets" value="markets" className="rounded-full">
+            {t.markets}
           </TabsTrigger>
         </TabsList>
         <TabsContent value="news" className="mt-4">
@@ -1870,6 +1873,9 @@ function AdminPage({ langState, auth }) {
             onSave={save}
             onDelete={del}
           />
+        </TabsContent>
+        <TabsContent value="markets" className="mt-4">
+          <AdminMarketsTab langState={langState} auth={auth} />
         </TabsContent>
       </Tabs>
     </div>
