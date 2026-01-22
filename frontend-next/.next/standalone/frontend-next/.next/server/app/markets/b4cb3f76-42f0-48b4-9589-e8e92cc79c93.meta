@@ -1,0 +1,16 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/markets/layout,_N_T_/markets/[id]/layout,_N_T_/markets/[id]/page,_N_T_/markets/b4cb3f76-42f0-48b4-9589-e8e92cc79c93"
+  },
+  "segmentPaths": [
+    "/_tree",
+    "/_full",
+    "/markets/$d$id/__PAGE__",
+    "/markets/$d$id",
+    "/markets",
+    "/_index",
+    "/_head"
+  ]
+}
