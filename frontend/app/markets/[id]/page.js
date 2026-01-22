@@ -35,18 +35,30 @@ export async function generateMetadata({ params }) {
   }
 }
 
+// Use internal URL for server-side fetching
+const SERVER_API_URL = process.env.NODE_ENV === 'production' 
+  ? 'http://localhost:8001/api' 
+  : API_URL;
+
 async function getMarketData(id) {
   try {
     const [marketRes, commentsRes] = await Promise.all([
-      fetch(`${API_URL}/markets/${id}?lang=en`, { next: { revalidate: 60 } }),
-      fetch(`${API_URL}/markets/${id}/comments`, { next: { revalidate: 30 } }),
+      fetch(`${SERVER_API_URL}/markets/${id}?lang=en`, { 
+        next: { revalidate: 60 },
+        cache: 'no-store'
+      }),
+      fetch(`${SERVER_API_URL}/markets/${id}/comments`, { 
+        next: { revalidate: 30 },
+        cache: 'no-store'
+      }),
     ]);
     
     const market = marketRes.ok ? await marketRes.json() : null;
     const comments = commentsRes.ok ? await commentsRes.json() : [];
     
     return { market, comments };
-  } catch {
+  } catch (error) {
+    console.error('Failed to fetch market:', error);
     return { market: null, comments: [] };
   }
 }
