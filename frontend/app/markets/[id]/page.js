@@ -9,8 +9,10 @@ const SERVER_API_URL = 'http://localhost:8001/api';
 
 // Generate metadata for SEO
 export async function generateMetadata({ params }) {
+  const resolvedParams = await params;
+  const id = resolvedParams.id;
   try {
-    const res = await fetch(`${SERVER_API_URL}/markets/${params.id}?lang=en`, { cache: 'no-store' });
+    const res = await fetch(`${SERVER_API_URL}/markets/${id}?lang=en`, { cache: 'no-store' });
     if (!res.ok) return { title: 'Market - Forecast Insight' };
     const market = await res.json();
     return {
@@ -44,6 +46,7 @@ async function getMarketData(id) {
 }
 
 export default async function MarketPage({ params }) {
-  const { market, comments } = await getMarketData(params.id);
+  const resolvedParams = await params;
+  const { market, comments } = await getMarketData(resolvedParams.id);
   return <MarketDetailClient market={market} initialComments={comments} />;
 }
