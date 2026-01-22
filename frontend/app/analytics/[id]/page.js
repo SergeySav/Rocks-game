@@ -1,9 +1,12 @@
-import { API_URL } from '@/lib/utils';
 import { AnalyticsDetailClient } from './AnalyticsDetailClient';
+
+export const dynamic = 'force-dynamic';
+
+const SERVER_API_URL = 'http://localhost:8001/api';
 
 export async function generateMetadata({ params }) {
   try {
-    const res = await fetch(`${API_URL}/articles/${params.id}`);
+    const res = await fetch(`${SERVER_API_URL}/articles/${params.id}`, { cache: 'no-store' });
     if (!res.ok) return { title: 'Analytics - Forecast Insight' };
     const article = await res.json();
     return {
@@ -17,7 +20,7 @@ export async function generateMetadata({ params }) {
 
 async function getArticle(id) {
   try {
-    const res = await fetch(`${API_URL}/articles/${id}`, { next: { revalidate: 60 } });
+    const res = await fetch(`${SERVER_API_URL}/articles/${id}`, { cache: 'no-store' });
     if (!res.ok) return null;
     return res.json();
   } catch {
