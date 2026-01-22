@@ -2375,11 +2375,56 @@ async def cron_daily_update(secret: str = ""):
     return results
 
 
+def fetch_reddit_posts(subreddits: List[str] = None, limit: int = 10) -> List[Dict[str, Any]]:
+    """Fetch top posts from Reddit about prediction markets."""
+    if subreddits is None:
+        subreddits = ["polymarket", "kalshi", "predictionmarkets", "wallstreetbets"]
+    
+    posts = []
+    
+    for subreddit in subreddits:
+        try:
+            # Use Reddit's public JSON API (no auth required)
+            url = f"https://www.reddit.com/r/{subreddit}/hot.json?limit=10"
+            headers = {"User-Agent": "ForecastInsight/1.0"}
+            resp = _requests_get(url, timeout=10, headers=headers)
+            
+            if resp.status_code == 200:
+                data = resp.json()
+                children = data.get("data", {}).get("children", [])
+                
+                for child in children[:5]:
+                    post = child.get("data", {})
+                    # Skip pinned/stickied posts
+                    if post.get("stickied"):
+                        continue
+                    
+                    posts.append({
+                        "title": post.get("title", ""),
+                        "score": post.get("score", 0),
+                        "num_comments": post.get("num_comments", 0),
+                        "url": f"https://reddit.com{post.get('permalink', '')}",
+                        "subreddit": subreddit,
+                        "selftext": (post.get("selftext", "") or "")[:500],  # First 500 chars
+                        "created_utc": post.get("created_utc", 0),
+                    })
+        except Exception as e:
+            print(f"Failed to fetch r/{subreddit}: {e}")
+            continue
+    
+    # Sort by score (upvotes) and return top posts
+    posts.sort(key=lambda x: x.get("score", 0), reverse=True)
+    return posts[:limit]
+
+
 async def generate_daily_article() -> Optional[Dict[str, Any]]:
-    """Generate a daily analytical article with humor and irony."""
+    """Generate a daily analytical article based on Reddit trends with humor and irony."""
     api_key = os.environ.get("EMERGENT_LLM_KEY")
     if not api_key:
         return None
+    
+    # Get top Reddit posts about prediction markets
+    reddit_posts = fetch_reddit_posts(limit=10)
     
     # Get current market stats for context
     stats = await build_platform_stats()
