@@ -1,25 +1,16 @@
 import { API_URL } from '@/lib/utils';
 import { MarketDetailClient } from './MarketDetailClient';
 
-// Allow dynamic params for markets not generated at build time
-export const dynamicParams = true;
+// Make this route fully dynamic (SSR instead of SSG)
+export const dynamic = 'force-dynamic';
 
-// Generate static params for SSG
-export async function generateStaticParams() {
-  try {
-    const res = await fetch(`${API_URL}/markets?limit=200`);
-    if (!res.ok) return [];
-    const markets = await res.json();
-    return markets.map((m) => ({ id: m.id }));
-  } catch {
-    return [];
-  }
-}
+// Use internal URL for server-side fetching
+const SERVER_API_URL = 'http://localhost:8001/api';
 
 // Generate metadata for SEO
 export async function generateMetadata({ params }) {
   try {
-    const res = await fetch(`${API_URL}/markets/${params.id}?lang=en`);
+    const res = await fetch(`${SERVER_API_URL}/markets/${params.id}?lang=en`, { cache: 'no-store' });
     if (!res.ok) return { title: 'Market - Forecast Insight' };
     const market = await res.json();
     return {
@@ -35,22 +26,11 @@ export async function generateMetadata({ params }) {
   }
 }
 
-// Use internal URL for server-side fetching
-const SERVER_API_URL = process.env.NODE_ENV === 'production' 
-  ? 'http://localhost:8001/api' 
-  : API_URL;
-
 async function getMarketData(id) {
   try {
     const [marketRes, commentsRes] = await Promise.all([
-      fetch(`${SERVER_API_URL}/markets/${id}?lang=en`, { 
-        next: { revalidate: 60 },
-        cache: 'no-store'
-      }),
-      fetch(`${SERVER_API_URL}/markets/${id}/comments`, { 
-        next: { revalidate: 30 },
-        cache: 'no-store'
-      }),
+      fetch(`${SERVER_API_URL}/markets/${id}?lang=en`, { cache: 'no-store' }),
+      fetch(`${SERVER_API_URL}/markets/${id}/comments`, { cache: 'no-store' }),
     ]);
     
     const market = marketRes.ok ? await marketRes.json() : null;
