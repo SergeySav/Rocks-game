@@ -1786,12 +1786,15 @@ def _get_localized_title(market: Dict[str, Any], lang: str) -> str:
 
 
 @api_router.get("/markets/{market_id}")
-async def get_market(market_id: str):
+async def get_market(market_id: str, lang: str = "en"):
     m = await db.markets.find_one({"id": market_id}, {"_id": 0})
     if not m:
         raise HTTPException(status_code=404, detail="Market not found")
     if isinstance(m.get("fetched_at"), str):
         m["fetched_at"] = datetime.fromisoformat(m["fetched_at"])
+    
+    # Add localized title
+    m["title"] = _get_localized_title(m, lang)
     return m
 
 
