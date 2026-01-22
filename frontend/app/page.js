@@ -1,12 +1,13 @@
 import { API_URL } from '@/lib/utils';
 import { HomeClient } from './HomeClient';
 
-// Use internal URL for server-side fetching
-const SERVER_API_URL = process.env.NODE_ENV === 'production' 
-  ? 'http://localhost:8001/api' 
-  : API_URL;
+// Make this route dynamic
+export const dynamic = 'force-dynamic';
 
-// Server-side data fetching with ISR
+// Use internal URL for server-side fetching
+const SERVER_API_URL = 'http://localhost:8001/api';
+
+// Server-side data fetching
 async function getHomeData() {
   try {
     const [marketsRes, newsRes, articlesRes, statusRes] = await Promise.all([
