@@ -1558,45 +1558,55 @@ async def health() -> HealthResponse:
 
 @api_router.get("/home/featured-markets")
 async def get_featured_markets(limit: int = 12, lang: str = "en"):
-    """Return a mix of active markets with prices from all providers, sorted by liquidity/volume."""
-    providers_list = ["polymarket", "kalshi", "opinion", "manifold", "futuur"]
-    per_provider = max(2, limit // len(providers_list))
+    """Return featured markets first, then mix of active markets from all providers."""
     
-    # Filter: only active markets with price, sorted by liquidity/volume
-    base_query = {
-        "status": {"$in": ["active", "open", "Activated"]},
-        "yes_price": {"$ne": None},
-    }
+    # First, get manually featured markets
+    featured_cursor = db.markets.find(
+        {"is_featured": True, "yes_price": {"$ne": None}},
+        {"_id": 0}
+    ).sort([("updated_at", -1)]).limit(limit)
+    featured_markets = await featured_cursor.to_list(length=limit)
     
-    all_markets: List[Dict[str, Any]] = []
+    result: List[Dict[str, Any]] = list(featured_markets)
+    featured_ids = {m["id"] for m in featured_markets}
     
-    for provider in providers_list:
-        query = {**base_query, "provider": provider}
-        cursor = (
-            db.markets.find(query, {"_id": 0})
-            .sort([("liquidity", -1), ("volume_24h", -1)])
-            .limit(per_provider + 3)
-        )
-        items = await cursor.to_list(length=per_provider + 3)
-        all_markets.extend(items)
+    # If we need more markets, get from providers
+    remaining = limit - len(result)
+    if remaining > 0:
+        providers_list = ["polymarket", "kalshi", "opinion", "manifold", "futuur"]
+        per_provider = max(1, remaining // len(providers_list))
+        
+        base_query = {
+            "status": {"$in": ["active", "open", "Activated"]},
+            "yes_price": {"$ne": None},
+            "id": {"$nin": list(featured_ids)},
+        }
+        
+        all_markets: List[Dict[str, Any]] = []
+        for provider in providers_list:
+            query = {**base_query, "provider": provider}
+            cursor = (
+                db.markets.find(query, {"_id": 0})
+                .sort([("liquidity", -1), ("volume_24h", -1)])
+                .limit(per_provider + 2)
+            )
+            items = await cursor.to_list(length=per_provider + 2)
+            all_markets.extend(items)
+        
+        # Sort by liquidity and interleave
+        all_markets.sort(key=lambda x: (x.get("liquidity") or 0, x.get("volume_24h") or 0), reverse=True)
+        
+        # Add remaining markets
+        for m in all_markets:
+            if len(result) >= limit:
+                break
+            if m["id"] not in featured_ids:
+                result.append(m)
     
-    # Sort all by liquidity/volume to get trending ones first
-    all_markets.sort(key=lambda x: (x.get("liquidity") or 0, x.get("volume_24h") or 0), reverse=True)
-    
-    # Interleave markets from different providers for variety
-    result: List[Dict[str, Any]] = []
-    by_provider: Dict[str, List[Dict[str, Any]]] = {p: [] for p in providers_list}
-    for m in all_markets:
-        by_provider[m["provider"]].append(m)
-    
-    # First add top trending (highest liquidity/volume overall)
-    trending_count = min(3, limit // 4)
-    for m in all_markets[:trending_count]:
-        if m not in result:
-            result.append(m)
-            # Remove from by_provider to avoid duplicates
-            if m in by_provider[m["provider"]]:
-                by_provider[m["provider"]].remove(m)
+    # Convert fetched_at to datetime if string
+    for it in result:
+        if isinstance(it.get("fetched_at"), str):
+            it["fetched_at"] = datetime.fromisoformat(it["fetched_at"])
     
     # Then round-robin pick from each provider
     while len(result) < limit:
