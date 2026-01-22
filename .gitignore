@@ -80,3 +80,5 @@ agenthub/agents/youtube/db
 android-sdk/ frontend/node_modules/.cache/default-development/0.pack
 frontend/node_modules/.cache/default-development/2.pack
 frontend/node_modules/.cache/default-development/0.pack
+frontend-next/node_modules/@next/swc-linux-x64-gnu/next-swc.linux-x64-gnu.node
+frontend-next/node_modules/@next/swc-linux-x64-musl/next-swc.linux-x64-musl.node
