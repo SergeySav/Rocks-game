@@ -1,6 +1,9 @@
 import { API_URL } from '@/lib/utils';
 import { MarketDetailClient } from './MarketDetailClient';
 
+// Allow dynamic params for markets not generated at build time
+export const dynamicParams = true;
+
 // Generate static params for SSG
 export async function generateStaticParams() {
   try {
