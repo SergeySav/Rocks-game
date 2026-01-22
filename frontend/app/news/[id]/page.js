@@ -5,8 +5,9 @@ export const dynamic = 'force-dynamic';
 const SERVER_API_URL = 'http://localhost:8001/api';
 
 export async function generateMetadata({ params }) {
+  const resolvedParams = await params;
   try {
-    const res = await fetch(`${SERVER_API_URL}/news/${params.id}`, { cache: 'no-store' });
+    const res = await fetch(`${SERVER_API_URL}/news/${resolvedParams.id}`, { cache: 'no-store' });
     if (!res.ok) return { title: 'News - Forecast Insight' };
     const item = await res.json();
     return {
@@ -29,6 +30,7 @@ async function getNewsItem(id) {
 }
 
 export default async function NewsDetailPage({ params }) {
-  const item = await getNewsItem(params.id);
+  const resolvedParams = await params;
+  const item = await getNewsItem(resolvedParams.id);
   return <NewsDetailClient item={item} />;
 }
