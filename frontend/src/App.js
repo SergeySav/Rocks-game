@@ -1058,7 +1058,7 @@ function MarketDetailPage({ langState, auth }) {
   const load = async () => {
     try {
       const [m, c] = await Promise.all([
-        axios.get(`${API}/markets/${id}`),
+        axios.get(`${API}/markets/${id}?lang=${langState.lang}`),
         axios.get(`${API}/comments?entity_type=market&entity_id=${encodeURIComponent(id)}`),
       ]);
       setMarket(m.data);
@@ -1071,7 +1071,7 @@ function MarketDetailPage({ langState, auth }) {
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
+  }, [id, langState.lang]);
 
   const submitComment = async () => {
     if (!auth.token) {
@@ -1095,11 +1095,22 @@ function MarketDetailPage({ langState, auth }) {
     );
   }
 
+  // Get localized title
+  const localizedTitle = localizedField(
+    langState.lang,
+    market.title_ru,
+    market.title_en || market.title,
+    market.title_fr,
+    market.title_es,
+    market.title_zh,
+    market.title_hi
+  );
+
   return (
     <div data-testid="market-detail-page" className="space-y-6">
       <Card className="rounded-2xl bg-card/70">
         <CardHeader>
-          <CardTitle data-testid="market-detail-title">{market.title}</CardTitle>
+          <CardTitle data-testid="market-detail-title">{localizedTitle}</CardTitle>
           <CardDescription data-testid="market-detail-provider">{market.provider}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
