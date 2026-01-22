@@ -20,68 +20,36 @@ export function localizedField(lang, ru, en, fr, es, zh, hi) {
   }
 }
 
-// Translations
-export const translations = {
-  en: {
-    home: "Home",
-    markets: "Markets",
-    news: "News",
-    analytics: "Analytics",
-    admin: "Admin",
-    login: "Login",
-    logout: "Logout",
-    register: "Register",
-    email: "Email",
-    password: "Password",
-    signIn: "Sign In",
-    signUp: "Sign Up",
-    trendingMarkets: "Trending markets",
-    latestNews: "Latest news",
-    latestAnalytics: "Latest analytics",
-    allMarkets: "All markets",
-    allNews: "All news",
-    allAnalytics: "All analytics",
-    providersStatus: "Providers status",
-    comments: "Comments",
-    openOnSite: "Open on provider",
-    fetchedAt: "updated",
-    polymarket: "Polymarket",
-    kalshi: "Kalshi",
-    opinion: "Opinion.trade",
-    loading: "Loading...",
-    noResults: "No results",
-    yes: "YES",
-    no: "NO",
-  },
-  ru: {
-    home: "Главная",
-    markets: "Рынки",
-    news: "Новости",
-    analytics: "Аналитика",
-    admin: "Админ",
-    login: "Вход",
-    logout: "Выход",
-    register: "Регистрация",
-    email: "Email",
-    password: "Пароль",
-    signIn: "Войти",
-    signUp: "Зарегистрироваться",
-    trendingMarkets: "Популярные рынки",
-    latestNews: "Последние новости",
-    latestAnalytics: "Последняя аналитика",
-    allMarkets: "Все рынки",
-    allNews: "Все новости",
-    allAnalytics: "Вся аналитика",
-    providersStatus: "Статус провайдеров",
-    comments: "Комментарии",
-    openOnSite: "Открыть на сайте",
-    fetchedAt: "обновлено",
-    polymarket: "Polymarket",
-    kalshi: "Kalshi",
-    opinion: "Opinion.trade",
-    loading: "Загрузка...",
-    noResults: "Нет результатов",
-    yes: "ДА",
-    no: "НЕТ",
-  },
-};
+// Format date
+export function formatDate(dateStr, lang = 'en') {
+  if (!dateStr) return '';
+  const date = new Date(dateStr);
+  const locale = lang === 'ru' ? 'ru-RU' : lang === 'zh' ? 'zh-CN' : 'en-US';
+  return date.toLocaleDateString(locale, { 
+    year: 'numeric', 
+    month: 'short', 
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+}
+
+// Cookie helpers for client-side auth
+export function getCookie(name) {
+  if (typeof document === 'undefined') return null;
+  const value = `; ${document.cookie}`;
+  const parts = value.split(`; ${name}=`);
+  if (parts.length === 2) return parts.pop().split(';').shift();
+  return null;
+}
+
+export function setCookie(name, value, days = 7) {
+  if (typeof document === 'undefined') return;
+  const expires = new Date(Date.now() + days * 864e5).toUTCString();
+  document.cookie = `${name}=${value}; expires=${expires}; path=/`;
+}
+
+export function deleteCookie(name) {
+  if (typeof document === 'undefined') return;
+  document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`;
+}
