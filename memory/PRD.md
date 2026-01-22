@@ -73,18 +73,6 @@ Create a website for an information and analytical system based on prediction ma
 
 ## Backlog / Future Tasks
 
-### P1 - Reddit-Based Analytics Articles
-Rewrite analytics based on top 10 Reddit articles about prediction markets:
-- Max 3000 characters
-- Include source link
-- Positive humor with light irony
-
-### P1 - Daily Cron Job
-Set up automated daily content updates
-
-### P2 - Comment Translation
-Translate user comments to viewer's selected language
-
 ### P2 - Code Refactoring
 Break down monolithic backend file:
 - `server.py` → `routers/`, `services/`, `models/`
