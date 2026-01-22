@@ -2247,8 +2247,45 @@ async def admin_generate_real_articles(_: Dict[str, Any] = Depends(require_admin
 
 
 # Comments
+async def translate_comment(text: str, target_lang: str) -> Optional[str]:
+    """Translate comment text to target language using LLM."""
+    if not text or len(text.strip()) < 3:
+        return None
+    if target_lang == "en":
+        return None  # No translation needed for English (assume original is English)
+    
+    api_key = os.environ.get("EMERGENT_LLM_KEY")
+    if not api_key:
+        return None
+    
+    lang_names = {
+        "ru": "Russian",
+        "fr": "French", 
+        "es": "Spanish",
+        "zh": "Chinese (Simplified)",
+        "hi": "Hindi"
+    }
+    
+    target_name = lang_names.get(target_lang)
+    if not target_name:
+        return None
+    
+    try:
+        chat = (
+            LlmChat(api_key=api_key, session_id=f"translate-{uuid.uuid4()}", system_message="You are a translator. Translate the text naturally and preserve the original meaning and tone. Return only the translation, nothing else.")
+            .with_model("openai", "gpt-4o-mini")
+            .with_params(temperature=0.3, max_tokens=500, max_budget=0.5)
+        )
+        resp = await chat.send_message(UserMessage(text=f"Translate to {target_name}:\n\n{text}"))
+        translated = resp if isinstance(resp, str) else str(resp)
+        return translated.strip() if translated else None
+    except Exception as e:
+        print(f"Translation failed: {e}")
+        return None
+
+
 @api_router.get("/comments", response_model=List[CommentOut])
-async def list_comments(entity_type: EntityType, entity_id: str):
+async def list_comments(entity_type: EntityType, entity_id: str, lang: str = "en"):
     cursor = (
         db.comments.find({"entity_type": entity_type, "entity_id": entity_id}, {"_id": 0})
         .sort([("created_at", -1)])
@@ -2256,7 +2293,27 @@ async def list_comments(entity_type: EntityType, entity_id: str):
     )
     items = await cursor.to_list(length=200)
     out: List[CommentOut] = []
+    
+    # Translate comments if language is not English
+    translate_lang = lang if lang in ["ru", "fr", "es", "zh", "hi"] else None
+    
     for it in items:
+        text_translated = None
+        if translate_lang:
+            # Check if we have cached translation
+            translations_cache = it.get("translations", {})
+            if translate_lang in translations_cache:
+                text_translated = translations_cache[translate_lang]
+            else:
+                # Translate and cache (fire and forget for now)
+                text_translated = await translate_comment(it.get("text", ""), translate_lang)
+                if text_translated:
+                    # Cache the translation
+                    await db.comments.update_one(
+                        {"id": it["id"]},
+                        {"$set": {f"translations.{translate_lang}": text_translated}}
+                    )
+        
         out.append(
             CommentOut(
                 id=it["id"],
@@ -2265,6 +2322,7 @@ async def list_comments(entity_type: EntityType, entity_id: str):
                 user_id=it["user_id"],
                 user_display_name=it.get("user_display_name") or "User",
                 text=it.get("text") or "",
+                text_translated=text_translated,
                 created_at=from_iso(it.get("created_at")),
             )
         )
