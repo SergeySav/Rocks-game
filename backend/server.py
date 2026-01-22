@@ -2440,52 +2440,65 @@ async def generate_daily_article() -> Optional[Dict[str, Any]]:
     recent = await db.articles.find({}, {"_id": 0, "title_en": 1}).sort([("created_at", -1)]).limit(5).to_list(5)
     recent_titles = [a.get("title_en", "") for a in recent]
     
+    # Format Reddit posts for the prompt
+    reddit_summary = []
+    source_urls = []
+    for post in reddit_posts[:5]:
+        reddit_summary.append({
+            "title": post.get("title", ""),
+            "subreddit": post.get("subreddit", ""),
+            "score": post.get("score", 0),
+            "preview": post.get("selftext", "")[:200],
+        })
+        if post.get("url"):
+            source_urls.append(post["url"])
+    
     system = (
         "You are a witty financial journalist specializing in prediction markets. "
-        "Write engaging articles with light humor and gentle irony about market trends. "
-        "Be informative yet entertaining. Keep it under 3000 characters. "
+        "Write engaging articles BASED ON the provided Reddit discussions with positive humor and light irony. "
+        "Reference what people are talking about on Reddit. Be informative yet entertaining. "
+        "IMPORTANT: Keep each language version under 3000 characters. "
+        "Include the source Reddit post URL in the article when relevant. "
         "Write in 6 languages: EN, RU (Cyrillic), FR, ES, ZH (Simplified), HI (Hindi Devanagari). "
         "Return STRICT JSON only."
     )
     
-    topics = [
-        "Daily Market Movers: What's Hot in Prediction Markets Today",
-        "The Wisdom (and Folly) of the Crowd: Today's Market Insights",
-        "Prediction Markets Pulse: Trends, Surprises, and Oddities",
-        "Market Watch: Where Smart Money Meets Wild Speculation",
-        "Today's Betting Odds: Serious Analysis with a Smile",
-    ]
-    
-    import random
-    topic = random.choice(topics)
-    
     prompt = {
-        "topic": topic,
+        "task": "Write an analytical article based on trending Reddit discussions about prediction markets",
+        "reddit_trends": reddit_summary,
+        "source_urls": source_urls[:3],
         "market_stats": stats,
-        "top_markets": top_markets,
+        "top_markets": top_markets[:5],
         "recent_articles_to_avoid": recent_titles,
-        "style": "informative with light humor and gentle irony",
-        "max_length": "3000 characters per language",
+        "style": "positive humor with light irony, reference Reddit discussions, include source links",
+        "requirements": [
+            "Max 3000 characters per language",
+            "Include at least one source URL from Reddit",
+            "Positive and engaging tone",
+            "Light irony about market predictions",
+            "Reference what the Reddit community is discussing"
+        ],
         "output": {
-            "title_en": "Catchy English title",
+            "title_en": "Catchy English title mentioning Reddit or community discussion",
             "title_ru": "Russian title (Cyrillic)",
             "title_fr": "French title",
             "title_es": "Spanish title", 
             "title_zh": "Chinese title",
             "title_hi": "Hindi title (Devanagari)",
-            "excerpt_en": "2-3 sentence hook",
+            "excerpt_en": "2-3 sentence hook mentioning Reddit buzz",
             "excerpt_ru": "Russian",
             "excerpt_fr": "French",
             "excerpt_es": "Spanish",
             "excerpt_zh": "Chinese",
             "excerpt_hi": "Hindi",
-            "body_en": "Full article (max 3000 chars)",
+            "body_en": "Full article (max 3000 chars) with Reddit source link",
             "body_ru": "Russian version",
             "body_fr": "French version",
             "body_es": "Spanish version",
             "body_zh": "Chinese version",
             "body_hi": "Hindi version",
-            "tags": ["daily", "analysis", "markets"]
+            "source_url": "Primary Reddit source URL",
+            "tags": ["reddit", "community", "analysis", "markets"]
         }
     }
     
