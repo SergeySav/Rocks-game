@@ -40,6 +40,19 @@ Create a website for an information and analytical system based on prediction ma
   - Login/Register
   - Admin panel with market management
 
+### Comment Translation ✅ (Completed Jan 22, 2026)
+- Comments are automatically translated to user's selected language
+- Original text shown below in italics for reference
+- Translations cached in database for performance
+- Supports: RU, FR, ES, ZH, HI
+
+### Daily Content Generation ✅ (Completed Jan 22, 2026)
+- Endpoint `/api/cron/daily-update` generates fresh content
+- Creates 1 analytical article with humor and market insights
+- Imports 1 news item from GDELT
+- Articles limited to 3000 characters per language
+- Script: `/app/backend/run_daily_update.sh`
+
 ### UI/UX ✅
 - **JetBrains Mono** font (modern monospace)
 - **Homepage layout**: Name → Analytics (central) → 4 Trending Markets → News → Compact Status
