@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Navbar } from '@/components/Navbar';
 import { useAuth } from '@/contexts/AuthContext';
@@ -13,6 +13,30 @@ export function MarketDetailClient({ market, initialComments }) {
   const [comments, setComments] = useState(initialComments);
   const [commentText, setCommentText] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [loadingComments, setLoadingComments] = useState(false);
+
+  // Reload comments when language changes to get translations
+  useEffect(() => {
+    if (market?.id && lang !== 'en') {
+      loadCommentsWithTranslation();
+    }
+  }, [lang, market?.id]);
+
+  const loadCommentsWithTranslation = async () => {
+    if (!market?.id) return;
+    setLoadingComments(true);
+    try {
+      const res = await fetch(`${API_URL}/markets/${market.id}/comments?lang=${lang}`);
+      if (res.ok) {
+        const data = await res.json();
+        setComments(data);
+      }
+    } catch (error) {
+      console.error('Failed to load comments:', error);
+    } finally {
+      setLoadingComments(false);
+    }
+  };
 
   if (!market) {
     return (
