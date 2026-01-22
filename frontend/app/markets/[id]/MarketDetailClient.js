@@ -141,12 +141,17 @@ export function MarketDetailClient({ market, initialComments }) {
             {comments.map((comment) => (
               <div key={comment.id} className="rounded-xl border bg-card/50 p-4">
                 <div className="flex items-center gap-2 mb-2">
-                  <span className="font-semibold text-sm">{comment.author_name || 'Anonymous'}</span>
+                  <span className="font-semibold text-sm">{comment.user_display_name || comment.author_name || 'Anonymous'}</span>
                   <span className="text-xs text-muted-foreground">
                     {formatDate(comment.created_at, lang)}
                   </span>
                 </div>
-                <p className="text-sm">{comment.text}</p>
+                <p className="text-sm">{comment.text_translated || comment.text}</p>
+                {comment.text_translated && comment.text !== comment.text_translated && (
+                  <p className="text-xs text-muted-foreground mt-1 italic">
+                    {lang === 'ru' ? 'Оригинал' : 'Original'}: {comment.text}
+                  </p>
+                )}
               </div>
             ))}
             
