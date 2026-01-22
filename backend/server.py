@@ -1608,25 +1608,6 @@ async def get_featured_markets(limit: int = 12, lang: str = "en"):
         if isinstance(it.get("fetched_at"), str):
             it["fetched_at"] = datetime.fromisoformat(it["fetched_at"])
     
-    # Then round-robin pick from each provider
-    while len(result) < limit:
-        added = False
-        for provider in providers_list:
-            if by_provider[provider]:
-                item = by_provider[provider].pop(0)
-                if item not in result:
-                    result.append(item)
-                    added = True
-                if len(result) >= limit:
-                    break
-        if not added:
-            break
-    
-    # Convert fetched_at to datetime if string
-    for it in result:
-        if isinstance(it.get("fetched_at"), str):
-            it["fetched_at"] = datetime.fromisoformat(it["fetched_at"])
-    
     return [
         MarketOut(
             id=it["id"],
@@ -1648,6 +1629,7 @@ async def get_featured_markets(limit: int = 12, lang: str = "en"):
             liquidity=it.get("liquidity"),
             status=it.get("status", "unknown"),
             fetched_at=it.get("fetched_at") if isinstance(it.get("fetched_at"), datetime) else datetime.fromisoformat(it.get("fetched_at")),
+            is_featured=it.get("is_featured", False),
         )
         for it in result
     ]
