@@ -1843,6 +1843,51 @@ async def get_market(market_id: str, lang: str = "en"):
     return m
 
 
+@api_router.get("/markets/{market_id}/comments", response_model=List[CommentOut])
+async def get_market_comments(market_id: str, lang: str = "en"):
+    """Get comments for a specific market with optional translation."""
+    cursor = (
+        db.comments.find({"entity_type": "market", "entity_id": market_id}, {"_id": 0})
+        .sort([("created_at", -1)])
+        .limit(200)
+    )
+    items = await cursor.to_list(length=200)
+    out: List[CommentOut] = []
+    
+    # Translate comments if language is not English
+    translate_lang = lang if lang in ["ru", "fr", "es", "zh", "hi"] else None
+    
+    for it in items:
+        text_translated = None
+        if translate_lang:
+            # Check if we have cached translation
+            translations_cache = it.get("translations", {})
+            if translate_lang in translations_cache:
+                text_translated = translations_cache[translate_lang]
+            else:
+                # Translate and cache
+                text_translated = await translate_comment(it.get("text", ""), translate_lang)
+                if text_translated:
+                    await db.comments.update_one(
+                        {"id": it["id"]},
+                        {"$set": {f"translations.{translate_lang}": text_translated}}
+                    )
+        
+        out.append(
+            CommentOut(
+                id=it["id"],
+                entity_type=it["entity_type"],
+                entity_id=it["entity_id"],
+                user_id=it["user_id"],
+                user_display_name=it.get("user_display_name") or "User",
+                text=it.get("text") or "",
+                text_translated=text_translated,
+                created_at=from_iso(it.get("created_at")),
+            )
+        )
+    return out
+
+
 # Admin: Market Management
 @api_router.post("/admin/markets")
 async def admin_create_market(payload: MarketCreateIn, _: Dict[str, Any] = Depends(require_admin)):
