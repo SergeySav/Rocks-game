@@ -13,7 +13,7 @@ Disallow: /login
 Disallow: /register
 
 # Sitemaps
-Sitemap: https://predixmarket-1.preview.emergentagent.com/sitemap.xml
+Sitemap: https://predictiq-3.preview.emergentagent.com/sitemap.xml
 
 # Crawl delay (optional, for rate limiting)
 Crawl-delay: 1
