@@ -1824,6 +1824,115 @@ async def get_market(market_id: str, lang: str = "en"):
     return m
 
 
+# Admin: Market Management
+@api_router.post("/admin/markets")
+async def admin_create_market(payload: MarketCreateIn, _: Dict[str, Any] = Depends(require_admin)):
+    """Create a new market manually."""
+    now = now_utc()
+    doc = {
+        "id": str(uuid.uuid4()),
+        "provider": payload.provider,
+        "external_id": f"manual-{uuid.uuid4().hex[:8]}",
+        "title": payload.title,
+        "title_en": payload.title_en or payload.title,
+        "title_ru": payload.title_ru,
+        "title_fr": None,
+        "title_es": None,
+        "title_zh": None,
+        "title_hi": None,
+        "slug": None,
+        "url": payload.url,
+        "category": None,
+        "yes_price": payload.yes_price,
+        "no_price": payload.no_price,
+        "volume_24h": None,
+        "liquidity": None,
+        "status": payload.status,
+        "is_featured": payload.is_featured,
+        "is_manual": True,
+        "fetched_at": to_iso(now),
+        "created_at": to_iso(now),
+        "updated_at": to_iso(now),
+    }
+    await db.markets.insert_one(doc)
+    return {"id": doc["id"], "message": "Market created"}
+
+
+@api_router.put("/admin/markets/{market_id}")
+async def admin_update_market(market_id: str, payload: MarketUpdateIn, _: Dict[str, Any] = Depends(require_admin)):
+    """Update a market."""
+    update_fields = {}
+    if payload.title is not None:
+        update_fields["title"] = payload.title
+        update_fields["title_en"] = payload.title
+    if payload.title_ru is not None:
+        update_fields["title_ru"] = payload.title_ru
+    if payload.title_en is not None:
+        update_fields["title_en"] = payload.title_en
+    if payload.url is not None:
+        update_fields["url"] = payload.url
+    if payload.yes_price is not None:
+        update_fields["yes_price"] = payload.yes_price
+    if payload.no_price is not None:
+        update_fields["no_price"] = payload.no_price
+    if payload.status is not None:
+        update_fields["status"] = payload.status
+    if payload.is_featured is not None:
+        update_fields["is_featured"] = payload.is_featured
+    
+    if not update_fields:
+        raise HTTPException(status_code=400, detail="No fields to update")
+    
+    update_fields["updated_at"] = to_iso(now_utc())
+    
+    result = await db.markets.update_one({"id": market_id}, {"$set": update_fields})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Market not found")
+    
+    return {"message": "Market updated"}
+
+
+@api_router.delete("/admin/markets/{market_id}")
+async def admin_delete_market(market_id: str, _: Dict[str, Any] = Depends(require_admin)):
+    """Delete a market."""
+    result = await db.markets.delete_one({"id": market_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Market not found")
+    return {"message": "Market deleted"}
+
+
+@api_router.post("/admin/markets/{market_id}/feature")
+async def admin_toggle_featured(market_id: str, _: Dict[str, Any] = Depends(require_admin)):
+    """Toggle featured status of a market."""
+    market = await db.markets.find_one({"id": market_id}, {"_id": 0, "is_featured": 1})
+    if not market:
+        raise HTTPException(status_code=404, detail="Market not found")
+    
+    new_featured = not market.get("is_featured", False)
+    await db.markets.update_one({"id": market_id}, {"$set": {"is_featured": new_featured}})
+    
+    return {"is_featured": new_featured}
+
+
+@api_router.get("/admin/markets/list")
+async def admin_list_markets(
+    _: Dict[str, Any] = Depends(require_admin),
+    provider: Optional[str] = None,
+    featured_only: bool = False,
+    limit: int = 100,
+):
+    """List markets for admin management."""
+    query: Dict[str, Any] = {}
+    if provider:
+        query["provider"] = provider
+    if featured_only:
+        query["is_featured"] = True
+    
+    cursor = db.markets.find(query, {"_id": 0}).sort([("is_featured", -1), ("created_at", -1)]).limit(limit)
+    items = await cursor.to_list(length=limit)
+    return items
+
+
 class RefreshIn(BaseModel):
     provider: Optional[Provider] = None
     translate: bool = True  # Enable translation by default
