@@ -1,9 +1,12 @@
-import { API_URL } from '@/lib/utils';
 import { NewsDetailClient } from './NewsDetailClient';
+
+export const dynamic = 'force-dynamic';
+
+const SERVER_API_URL = 'http://localhost:8001/api';
 
 export async function generateMetadata({ params }) {
   try {
-    const res = await fetch(`${API_URL}/news/${params.id}`);
+    const res = await fetch(`${SERVER_API_URL}/news/${params.id}`, { cache: 'no-store' });
     if (!res.ok) return { title: 'News - Forecast Insight' };
     const item = await res.json();
     return {
@@ -17,7 +20,7 @@ export async function generateMetadata({ params }) {
 
 async function getNewsItem(id) {
   try {
-    const res = await fetch(`${API_URL}/news/${id}`, { next: { revalidate: 60 } });
+    const res = await fetch(`${SERVER_API_URL}/news/${id}`, { cache: 'no-store' });
     if (!res.ok) return null;
     return res.json();
   } catch {
