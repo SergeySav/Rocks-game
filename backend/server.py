@@ -382,6 +382,7 @@ class CommentOut(BaseModel):
     user_id: str
     user_display_name: str
     text: str
+    text_translated: Optional[str] = None  # Translated text for viewer's language
     created_at: datetime
 
 
