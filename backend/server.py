@@ -597,8 +597,8 @@ def fetch_opinion_markets(limit: int = 20, page: int = 1, apikey: str = "") -> L
         if market_id is None:
             continue
         
-        # Correct Opinion.trade URL format
-        market_url = f"https://app.opinion.trade/market/{market_id}"
+        # Correct Opinion.trade URL format: https://app.opinion.trade/detail?topicId={id}
+        market_url = f"https://app.opinion.trade/detail?topicId={market_id}"
         status = m.get("statusEnum") or str(m.get("status") or "unknown")
         
         # Only include active markets
