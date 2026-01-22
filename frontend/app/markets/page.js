@@ -6,10 +6,11 @@ export const metadata = {
   description: 'Browse prediction markets from Polymarket, Kalshi, Opinion.trade, Manifold and Futuur.',
 };
 
+// Make this route dynamic
+export const dynamic = 'force-dynamic';
+
 // Use internal URL for server-side fetching
-const SERVER_API_URL = process.env.NODE_ENV === 'production' 
-  ? 'http://localhost:8001/api' 
-  : API_URL;
+const SERVER_API_URL = 'http://localhost:8001/api';
 
 async function getMarkets() {
   try {
