@@ -99,3 +99,4 @@ Break down monolithic files:
 - Market comparison tools
 - User favorites/watchlist
 - Historical price charts
+- **Тренды изменения цен за 24 часа** - показывать стрелки ↑↓ и процент изменения цены рынков прямо в списке на главной странице
