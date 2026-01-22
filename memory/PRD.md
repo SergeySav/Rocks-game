@@ -60,15 +60,6 @@ Create a website for an information and analytical system based on prediction ma
 
 ## Backlog / Future Tasks
 
-### P0 - Next.js Migration (In Progress)
-Complete migration to Next.js for SSR/SSG:
-- [ ] Auth system (login/register)
-- [ ] Admin panel
-- [ ] Comments system
-- [ ] Language switcher (EN/RU/etc)
-- [ ] News and Analytics pages
-- [ ] Supervisor config for Next.js
-
 ### P1 - Reddit-Based Analytics Articles
 Rewrite analytics based on top 10 Reddit articles about prediction markets:
 - Max 3000 characters
@@ -82,9 +73,8 @@ Set up automated daily content updates
 Translate user comments to viewer's selected language
 
 ### P2 - Code Refactoring
-Break down monolithic files:
+Break down monolithic backend file:
 - `server.py` → `routers/`, `services/`, `models/`
-- `App.js` → `pages/`, `components/`
 
 ### P3 - Enhanced Features
 - Real-time market price updates
