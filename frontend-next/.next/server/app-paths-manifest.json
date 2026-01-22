@@ -1,7 +1,14 @@
 {
   "/_global-error/page": "app/_global-error/page.js",
   "/_not-found/page": "app/_not-found/page.js",
+  "/admin/page": "app/admin/page.js",
+  "/analytics/[id]/page": "app/analytics/[id]/page.js",
+  "/analytics/page": "app/analytics/page.js",
+  "/login/page": "app/login/page.js",
   "/markets/[id]/page": "app/markets/[id]/page.js",
   "/markets/page": "app/markets/page.js",
-  "/page": "app/page.js"
+  "/news/[id]/page": "app/news/[id]/page.js",
+  "/news/page": "app/news/page.js",
+  "/page": "app/page.js",
+  "/register/page": "app/register/page.js"
 }

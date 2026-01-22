@@ -2,7 +2,7 @@ var R=require("../../chunks/ssr/[turbopack]_runtime.js")("server/app/_global-err
 R.c("server/chunks/ssr/58c09_b48da8ed._.js")
 R.c("server/chunks/ssr/[root-of-the-server]__f173f44b._.js")
 R.c("server/chunks/ssr/58c09_next_dist_c22aed3a._.js")
-R.c("server/chunks/ssr/[root-of-the-server]__a7201b52._.js")
+R.c("server/chunks/ssr/[root-of-the-server]__9d72a716._.js")
 R.c("server/chunks/ssr/[root-of-the-server]__8b59f203._.js")
 R.c("server/chunks/ssr/[root-of-the-server]__0de72a69._.js")
 R.c("server/chunks/ssr/frontend-next__next-internal_server_app__global-error_page_actions_f861e105.js")
