@@ -1882,6 +1882,294 @@ function AdminPage({ langState, auth }) {
   );
 }
 
+function AdminMarketsTab({ langState, auth }) {
+  const { t, lang } = langState;
+  const [markets, setMarkets] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [newMarket, setNewMarket] = useState({
+    provider: "polymarket",
+    title: "",
+    title_ru: "",
+    url: "",
+    yes_price: "",
+    status: "active",
+    is_featured: false,
+  });
+
+  const loadMarkets = async () => {
+    setLoading(true);
+    try {
+      const res = await auth.authAxios.get(`${API}/admin/markets/list?limit=100`);
+      setMarkets(res.data || []);
+    } catch (e) {
+      toast({ title: "Error", description: String(e?.message || e) });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadMarkets();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleAddMarket = async () => {
+    try {
+      const payload = {
+        provider: newMarket.provider,
+        title: newMarket.title,
+        title_ru: newMarket.title_ru || null,
+        title_en: newMarket.title,
+        url: newMarket.url,
+        yes_price: newMarket.yes_price ? parseFloat(newMarket.yes_price) : null,
+        status: newMarket.status,
+        is_featured: newMarket.is_featured,
+      };
+      await auth.authAxios.post(`${API}/admin/markets`, payload);
+      toast({ title: lang === "ru" ? "Рынок добавлен" : "Market added" });
+      setShowAddForm(false);
+      setNewMarket({
+        provider: "polymarket",
+        title: "",
+        title_ru: "",
+        url: "",
+        yes_price: "",
+        status: "active",
+        is_featured: false,
+      });
+      await loadMarkets();
+    } catch (e) {
+      toast({ title: "Error", description: String(e?.response?.data?.detail || e?.message || e) });
+    }
+  };
+
+  const handleDeleteMarket = async (marketId) => {
+    if (!window.confirm(lang === "ru" ? "Удалить рынок?" : "Delete this market?")) return;
+    try {
+      await auth.authAxios.delete(`${API}/admin/markets/${marketId}`);
+      toast({ title: lang === "ru" ? "Рынок удалён" : "Market deleted" });
+      await loadMarkets();
+    } catch (e) {
+      toast({ title: "Error", description: String(e?.response?.data?.detail || e?.message || e) });
+    }
+  };
+
+  const handleToggleFeatured = async (marketId) => {
+    try {
+      await auth.authAxios.post(`${API}/admin/markets/${marketId}/feature`);
+      toast({ title: lang === "ru" ? "Статус изменён" : "Featured status toggled" });
+      await loadMarkets();
+    } catch (e) {
+      toast({ title: "Error", description: String(e?.response?.data?.detail || e?.message || e) });
+    }
+  };
+
+  const providers = ["polymarket", "kalshi", "opinion", "manifold", "futuur"];
+
+  return (
+    <div className="space-y-4">
+      {/* Add Market Form */}
+      <Card className="rounded-2xl bg-card/70">
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle data-testid="admin-markets-add-title">
+                {lang === "ru" ? "Ручное управление рынками" : "Manual Market Management"}
+              </CardTitle>
+              <CardDescription>
+                {lang === "ru" ? "Добавьте, удалите или выделите рынки для главной страницы" : "Add, delete, or feature markets on homepage"}
+              </CardDescription>
+            </div>
+            <Button
+              data-testid="admin-markets-toggle-add-form"
+              variant={showAddForm ? "secondary" : "default"}
+              className="h-10 rounded-full"
+              onClick={() => setShowAddForm(!showAddForm)}
+            >
+              {showAddForm ? (lang === "ru" ? "Отмена" : "Cancel") : (lang === "ru" ? "Добавить рынок" : "Add Market")}
+            </Button>
+          </div>
+        </CardHeader>
+        {showAddForm && (
+          <CardContent className="space-y-3">
+            <div className="grid gap-3 md:grid-cols-2">
+              <div className="space-y-1">
+                <label className="text-xs text-muted-foreground">{lang === "ru" ? "Провайдер" : "Provider"}</label>
+                <select
+                  data-testid="admin-markets-provider-select"
+                  value={newMarket.provider}
+                  onChange={(e) => setNewMarket((s) => ({ ...s, provider: e.target.value }))}
+                  className="flex h-10 w-full rounded-full border border-input bg-background px-4 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                >
+                  {providers.map((p) => (
+                    <option key={p} value={p}>{p}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs text-muted-foreground">{lang === "ru" ? "Статус" : "Status"}</label>
+                <select
+                  data-testid="admin-markets-status-select"
+                  value={newMarket.status}
+                  onChange={(e) => setNewMarket((s) => ({ ...s, status: e.target.value }))}
+                  className="flex h-10 w-full rounded-full border border-input bg-background px-4 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                >
+                  <option value="active">active</option>
+                  <option value="closed">closed</option>
+                  <option value="pending">pending</option>
+                </select>
+              </div>
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs text-muted-foreground">{lang === "ru" ? "Название (EN)" : "Title (EN)"}</label>
+              <Input
+                data-testid="admin-markets-title-input"
+                value={newMarket.title}
+                onChange={(e) => setNewMarket((s) => ({ ...s, title: e.target.value }))}
+                placeholder="e.g. Will Bitcoin reach $100k?"
+                className="h-10 rounded-full"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs text-muted-foreground">{lang === "ru" ? "Название (RU)" : "Title (RU)"}</label>
+              <Input
+                data-testid="admin-markets-title-ru-input"
+                value={newMarket.title_ru}
+                onChange={(e) => setNewMarket((s) => ({ ...s, title_ru: e.target.value }))}
+                placeholder="Достигнет ли Bitcoin $100k?"
+                className="h-10 rounded-full"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs text-muted-foreground">{lang === "ru" ? "URL рынка" : "Market URL"}</label>
+              <Input
+                data-testid="admin-markets-url-input"
+                value={newMarket.url}
+                onChange={(e) => setNewMarket((s) => ({ ...s, url: e.target.value }))}
+                placeholder="https://polymarket.com/event/..."
+                className="h-10 rounded-full"
+              />
+            </div>
+            <div className="grid gap-3 md:grid-cols-2">
+              <div className="space-y-1">
+                <label className="text-xs text-muted-foreground">{lang === "ru" ? "Цена YES (0-1)" : "YES Price (0-1)"}</label>
+                <Input
+                  data-testid="admin-markets-yes-price-input"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  max="1"
+                  value={newMarket.yes_price}
+                  onChange={(e) => setNewMarket((s) => ({ ...s, yes_price: e.target.value }))}
+                  placeholder="0.65"
+                  className="h-10 rounded-full"
+                />
+              </div>
+              <div className="flex items-end">
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    data-testid="admin-markets-featured-checkbox"
+                    type="checkbox"
+                    checked={newMarket.is_featured}
+                    onChange={(e) => setNewMarket((s) => ({ ...s, is_featured: e.target.checked }))}
+                    className="h-4 w-4"
+                  />
+                  {lang === "ru" ? "На главную (Featured)" : "Featured on Homepage"}
+                </label>
+              </div>
+            </div>
+            <Button
+              data-testid="admin-markets-submit-button"
+              className="h-10 w-full rounded-full"
+              onClick={handleAddMarket}
+              disabled={!newMarket.title || !newMarket.url}
+            >
+              {lang === "ru" ? "Добавить рынок" : "Add Market"}
+            </Button>
+          </CardContent>
+        )}
+      </Card>
+
+      {/* Markets List */}
+      <Card className="rounded-2xl bg-card/70">
+        <CardHeader>
+          <CardTitle data-testid="admin-markets-list-title">
+            {lang === "ru" ? `Все рынки (${markets.length})` : `All Markets (${markets.length})`}
+          </CardTitle>
+          <CardDescription>
+            {lang === "ru" ? "Нажмите на звезду чтобы показать на главной" : "Click star to feature on homepage"}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {loading ? (
+            <div data-testid="admin-markets-loading" className="text-sm text-muted-foreground">
+              {lang === "ru" ? "Загрузка..." : "Loading..."}
+            </div>
+          ) : (
+            <div data-testid="admin-markets-list" className="max-h-[500px] space-y-2 overflow-auto pr-1">
+              {markets.map((m) => (
+                <div
+                  key={m.id}
+                  data-testid={`admin-market-item-${m.id}`}
+                  className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-3 ${
+                    m.is_featured ? "bg-yellow-50 dark:bg-yellow-900/20 border-yellow-200 dark:border-yellow-800" : "bg-background/60"
+                  }`}
+                >
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-muted-foreground">{m.provider}</span>
+                      {m.is_manual && (
+                        <Badge variant="outline" className="text-xs">manual</Badge>
+                      )}
+                      {m.is_featured && (
+                        <Badge variant="secondary" className="bg-yellow-200 dark:bg-yellow-800 text-yellow-800 dark:text-yellow-200 text-xs">
+                          {lang === "ru" ? "На главной" : "Featured"}
+                        </Badge>
+                      )}
+                    </div>
+                    <div className="text-sm font-semibold truncate mt-1">{m.title}</div>
+                    {m.yes_price != null && (
+                      <div className="text-xs text-muted-foreground mt-1">YES {Math.round(m.yes_price * 100)}%</div>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <Button
+                      data-testid={`admin-market-feature-${m.id}`}
+                      variant="ghost"
+                      size="sm"
+                      className={`h-8 w-8 p-0 rounded-full ${m.is_featured ? "text-yellow-600" : "text-muted-foreground"}`}
+                      onClick={() => handleToggleFeatured(m.id)}
+                      title={lang === "ru" ? "На главную" : "Toggle featured"}
+                    >
+                      {m.is_featured ? "★" : "☆"}
+                    </Button>
+                    <Button
+                      data-testid={`admin-market-delete-${m.id}`}
+                      variant="ghost"
+                      size="sm"
+                      className="h-8 w-8 p-0 rounded-full text-destructive hover:text-destructive"
+                      onClick={() => handleDeleteMarket(m.id)}
+                      title={lang === "ru" ? "Удалить" : "Delete"}
+                    >
+                      ✕
+                    </Button>
+                  </div>
+                </div>
+              ))}
+              {markets.length === 0 && (
+                <div className="text-sm text-muted-foreground text-center py-8">
+                  {lang === "ru" ? "Рынков пока нет" : "No markets yet"}
+                </div>
+              )}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
 function AdminEditor({ mode, langState, list, selectedId, form, setForm, onSelect, onClear, onSave, onDelete }) {
   const { t } = langState;
   const isNews = mode === "news";
