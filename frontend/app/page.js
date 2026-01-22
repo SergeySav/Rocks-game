@@ -1,14 +1,19 @@
 import { API_URL } from '@/lib/utils';
 import { HomeClient } from './HomeClient';
 
+// Use internal URL for server-side fetching
+const SERVER_API_URL = process.env.NODE_ENV === 'production' 
+  ? 'http://localhost:8001/api' 
+  : API_URL;
+
 // Server-side data fetching with ISR
 async function getHomeData() {
   try {
     const [marketsRes, newsRes, articlesRes, statusRes] = await Promise.all([
-      fetch(`${API_URL}/home/featured-markets?limit=4&lang=en`, { next: { revalidate: 60 } }),
-      fetch(`${API_URL}/news?limit=4`, { next: { revalidate: 60 } }),
-      fetch(`${API_URL}/articles?limit=6`, { next: { revalidate: 60 } }),
-      fetch(`${API_URL}/providers/status`, { next: { revalidate: 60 } }),
+      fetch(`${SERVER_API_URL}/home/featured-markets?limit=4&lang=en`, { cache: 'no-store' }),
+      fetch(`${SERVER_API_URL}/news?limit=4`, { cache: 'no-store' }),
+      fetch(`${SERVER_API_URL}/articles?limit=6`, { cache: 'no-store' }),
+      fetch(`${SERVER_API_URL}/providers/status`, { cache: 'no-store' }),
     ]);
 
     const [markets, news, articles, status] = await Promise.all([
