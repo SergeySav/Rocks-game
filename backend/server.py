@@ -420,52 +420,63 @@ async def startup_event():
 
 
 def fetch_polymarket_markets(limit: int = 75, offset: int = 0) -> List[Dict[str, Any]]:
-    url = f"https://gamma-api.polymarket.com/markets?closed=false&limit={limit}&offset={offset}"
+    """Fetch markets from Polymarket events API with correct URLs."""
+    # Use events API to get correct slugs for URLs
+    url = f"https://gamma-api.polymarket.com/events?closed=false&limit={limit}&offset={offset}"
     resp = _requests_get(url, timeout=25)
     resp.raise_for_status()
-    data = resp.json()
+    events = resp.json()
 
     markets: List[Dict[str, Any]] = []
-    for m in data:
-        title = m.get("question") or m.get("title") or "(untitled)"
-        slug = m.get("slug")
+    for ev in events:
+        event_slug = ev.get("slug")
+        event_title = ev.get("title") or "(untitled)"
         
-        # Correct Polymarket URL format: https://polymarket.com/event/{slug}
-        market_url = f"https://polymarket.com/event/{slug}" if slug else "https://polymarket.com"
-
+        # Correct Polymarket URL format using event slug
+        market_url = f"https://polymarket.com/event/{event_slug}" if event_slug else "https://polymarket.com"
+        
+        # Get price from the first market in the event
+        ev_markets = ev.get("markets") or []
         yes_price = None
         no_price = None
+        volume_24h = None
+        liquidity = None
         
-        # outcomePrices can be a JSON string or a list
-        outcome_prices = m.get("outcomePrices")
-        if isinstance(outcome_prices, str):
-            try:
-                import json
-                outcome_prices = json.loads(outcome_prices)
-            except Exception:
-                outcome_prices = None
-        
-        if isinstance(outcome_prices, list) and len(outcome_prices) >= 2:
-            yes_price = _to_float(outcome_prices[0])
-            no_price = _to_float(outcome_prices[1])
+        if ev_markets:
+            first_market = ev_markets[0]
+            # outcomePrices can be a JSON string or a list
+            outcome_prices = first_market.get("outcomePrices")
+            if isinstance(outcome_prices, str):
+                try:
+                    import json
+                    outcome_prices = json.loads(outcome_prices)
+                except Exception:
+                    outcome_prices = None
+            
+            if isinstance(outcome_prices, list) and len(outcome_prices) >= 2:
+                yes_price = _to_float(outcome_prices[0])
+                no_price = _to_float(outcome_prices[1])
+            
+            volume_24h = _to_float(first_market.get("volume24hr") or first_market.get("volume24h"))
+            liquidity = _to_float(first_market.get("liquidity"))
 
-        # Include active markets (with or without price)
-        if not m.get("active"):
+        # Include active events
+        if not ev.get("active", True):
             continue
 
         market = {
             "provider": "polymarket",
-            "external_id": str(m.get("id") or m.get("conditionId") or slug or ""),
-            "title": safe_text(title, 260) or "(untitled)",
-            "slug": slug,
+            "external_id": str(ev.get("id") or event_slug or ""),
+            "title": safe_text(event_title, 260) or "(untitled)",
+            "slug": event_slug,
             "url": market_url,
-            "category": safe_text(m.get("category"), 80),
+            "category": safe_text(ev.get("category"), 80),
             "yes_price": yes_price,
             "no_price": no_price,
-            "volume_24h": _to_float(m.get("volume24hr") or m.get("volume24h")),
-            "liquidity": _to_float(m.get("liquidity")),
-            "status": "active" if m.get("active") else ("closed" if m.get("closed") else "unknown"),
-            "raw": m,
+            "volume_24h": volume_24h,
+            "liquidity": liquidity,
+            "status": "active" if ev.get("active") else ("closed" if ev.get("closed") else "unknown"),
+            "raw": ev,
         }
         if market["external_id"]:
             markets.append(market)
